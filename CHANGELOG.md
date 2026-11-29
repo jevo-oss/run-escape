@@ -5,6 +5,10 @@ the version in the corner).
 
 ## Unreleased
 
+### Added
+
+- The website can report crashes and startup errors to help diagnose game failures.
+
 ### Fixed
 
 - The victory screen opens when a Soulreaper axe's Harvest lands the final blow, and the Tombs'
