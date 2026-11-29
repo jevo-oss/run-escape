@@ -3,6 +3,13 @@
 What's changed in Run Escape, newest first. The game shows this on its title screen too (click
 the version in the corner).
 
+## Unreleased
+
+### Fixed
+
+- The victory screen opens when a Soulreaper axe's Harvest lands the final blow, and the Tombs'
+  Apmeken room says when its roof or a vent gives way. Fixed by trippy22.
+
 ## 0.38.0 - 2026-11-27
 
 ### Added

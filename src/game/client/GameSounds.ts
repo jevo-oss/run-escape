@@ -192,7 +192,8 @@ export class GameSounds {
                     audio.playAt(event.sound, event.x, event.y, px, py, { volume: 0.9 });
                     break;
                 case "playerHit": {
-                    // Harvest's HP cost and room hazards can hit without an attacking enemy.
+                    // A boss attack has its own sound (played when it was used). Harvest's HP cost
+                    // (named for the axe) and the Apmeken room's roof hit with no enemy behind them.
                     const sound =
                         event.sound ?? ENEMY_BY_ID.get(event.enemyId)?.sounds.attack ?? -1;
                     audio.play(sound, { volume: 0.35, minGap: 150 });
