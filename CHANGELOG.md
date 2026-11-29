@@ -7,7 +7,8 @@ the version in the corner).
 
 ### Added
 
-- The website can report crashes and startup errors to help diagnose game failures.
+- Crash reports, by trippy22: the website can send what went wrong when the game crashes or fails
+  to start, to help fix it. Share run stats in Settings turns them off too.
 
 ### Fixed
 

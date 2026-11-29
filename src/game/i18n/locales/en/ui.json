@@ -126,6 +126,7 @@
     "settings.puzzle_helper.desc.locked": "Marks the tiles to step on in the Tombs of Amascut's Scabaras room: at Entry for now, at any raid level once you've beaten the room",
     "settings.puzzle_helper.desc.unlocked": "Marks the tiles to step on in the Tombs of Amascut's Scabaras room, at any raid level",
     "settings.puzzle_helper.name": "Puzzle helper",
+    "settings.run_stats.crashes": "If the game crashes, send what went wrong and which browser it was in, with no name or save, to help fix it.",
     "settings.run_stats.desc": "When a run ends, send its map, mode, adventurers and result, with no name or save, to help balance the game. Co-op relays can still note a run their cheat checks flag.",
     "settings.run_stats.name": "Share run stats",
     "settings.save.alert_save_block": "The game isn't saving right now (see the notice on the title screen), so an imported save wouldn't be kept.",

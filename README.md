@@ -156,7 +156,7 @@ off. See [multiplayer metrics](docs/DEVELOPMENT.md#optional-multiplayer-metrics)
 To enable browser error reports, put the public DSN from a Sentry Browser JavaScript project
 in `.env.production.local` as `VITE_SENTRY_DSN=your-public-dsn` before building. The website
 reports uncaught exceptions, unhandled promise rejections and game startup failures with their
-build ID. For a smoke test, run `setTimeout(() => { throw new Error("Run Escape Sentry test") }, 0)`
+build ID, unless a player turns off Share run stats in Settings. For a smoke test, run `setTimeout(() => { throw new Error("Run Escape Sentry test") }, 0)`
 in the built site's browser console and look for the message in Sentry Issues.
 
 ## Desktop

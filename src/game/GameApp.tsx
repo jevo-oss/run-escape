@@ -140,7 +140,9 @@ export function GameApp(): JSX.Element {
                 }
             })
             .catch((e) => {
-                if (!abortController.signal.aborted) reportStartupError(e, "loadViewer");
+                if (!abortController.signal.aborted) {
+                    reportStartupError(e, "loadViewer");
+                }
                 console.error(e);
                 setErrorMessage(e instanceof Error ? e.message : String(e));
             });
@@ -202,7 +204,9 @@ export function GameApp(): JSX.Element {
                 }
             })
             .catch((e) => {
-                if (!disposed) reportStartupError(e, "createGameClient");
+                if (!disposed) {
+                    reportStartupError(e, "createGameClient");
+                }
                 console.error(e);
                 setErrorMessage(e instanceof Error ? e.message : String(e));
             });
