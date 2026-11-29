@@ -991,6 +991,9 @@ export class GameClient implements GameFrameHandler {
     // comes back with a frame: it shouldn't go twice, or show the casket
     // meanwhile)
     private autoChest?: { uid: number; action: ChestAction };
+    // The casket the player last rerolled: Auto equip leaves its worse items to
+    // them while they've rerolls left
+    private rerolledChest?: number;
     private runRecorded = false;
     // The weekly Vault's week, while its run's the one going (content/vault.ts)
     private runVault?: string;
@@ -2946,6 +2949,7 @@ export class GameClient implements GameFrameHandler {
         this.lookChoices = [];
         this.decisionKey = "";
         this.autoChest = undefined;
+        this.rerolledChest = undefined;
         this.coopStopped = false;
         this.viewHero = sim.focus;
         this.assets.dropPlayers(sim.heroes.length);
@@ -3157,6 +3161,9 @@ export class GameClient implements GameFrameHandler {
     }
 
     private afterReroll(sim: Sim): void {
+        if (sim.state === "chest") {
+            this.rerolledChest = sim.chest?.uid;
+        }
         if (sim.state === "chest" && this.autoChestAction(sim)) {
             // Auto equip takes or alches the new item, with no casket to burst open
             this.syncOverlay();
@@ -5289,8 +5296,10 @@ export class GameClient implements GameFrameHandler {
         if (shouldAutoEquip(sim.gear, sim.gearUpgrades, item, chest.upgrades)) {
             return "take";
         }
-        // Auto equip alches what's worse in a stat and better in none
-        return shouldAutoAlch(sim.gear, sim.gearUpgrades, item, chest.upgrades)
+        // Auto equip alches what's worse in a stat and better in none, but not
+        // a casket the player's rerolling, while they've a reroll left for it
+        const rerolling = this.rerolledChest === chest.uid && sim.rerollsLeft > 0;
+        return !rerolling && shouldAutoAlch(sim.gear, sim.gearUpgrades, item, chest.upgrades)
             ? "alch"
             : undefined;
     }

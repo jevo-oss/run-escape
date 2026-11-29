@@ -12,8 +12,8 @@ the version in the corner).
 
 ### Changed
 
-- Auto equip also high alches casket gear that's worse in a stat and better in none, leaving set
-  pieces to you.
+- Auto equip, by Deivid Smarzaro: it also high alches casket gear that's worse in a stat and better
+  in none, but never a set piece, and a casket you're rerolling still asks.
 
 ### Fixed
 

@@ -1207,6 +1207,59 @@ describe("auto equip", () => {
         ]);
     });
 
+    test("alches a casket's first worse item with a reroll and a banish left", () => {
+        const sim = createSim();
+        sim.equip("dragon_boots");
+        sim.takeEvents();
+        sim.rerollsLeft = 1;
+        sim.heroes[0].banishesLeft = 1;
+        const { store, sync } = createClient(sim, false, true);
+        offer(sim, "rune_boots");
+        expect(sim.canBanishChest).toBe(true);
+        sync();
+        expect(sim.chests).toHaveLength(0);
+        expect(sim.rerollsLeft).toBe(1);
+        expect(sim.banishesLeft).toBe(1);
+        expect(store.getSnapshot().overlay).toBe("none");
+    });
+
+    test("asks about a reroll that comes up worse until the last reroll is spent", () => {
+        const sim = createSim();
+        sim.equip("dragon_boots");
+        sim.takeEvents();
+        sim.rerollsLeft = 2;
+        const { client, store, sync } = createClient(sim, false, true);
+        offer(sim, "climbing_boots");
+        sync();
+        expect(store.getSnapshot().chest?.item.id).toBe("climbing_boots");
+        // Every reroll comes up Rune boots
+        const reroll = sim.reroll.bind(sim);
+        vi.spyOn(sim, "reroll").mockImplementation(() => {
+            const done = reroll();
+            Object.assign(sim.chests[0], {
+                itemId: "rune_boots",
+                upgradedFrom: undefined,
+                upgrades: 0,
+            });
+            return done;
+        });
+        expect(client.reroll()).toBe(true);
+        expect(sim.rerollsLeft).toBe(1);
+        expect(sim.chests).toHaveLength(1);
+        expect(store.getSnapshot().chest?.item.id).toBe("rune_boots");
+        // Asked on every update while it's open, not only after the reroll
+        sync();
+        expect(sim.chests).toHaveLength(1);
+        expect(store.getSnapshot().overlay).toBe("chest");
+        const coins = sim.coins;
+        expect(client.reroll()).toBe(true);
+        expect(sim.rerollsLeft).toBe(0);
+        expect(sim.chests).toHaveLength(0);
+        expect(sim.gear.feet).toBe("dragon_boots");
+        expect(sim.coins).toBe(coins + sim.alchValue("rune_boots", 0));
+        expect(store.getSnapshot().overlay).toBe("none");
+    });
+
     test("auto alch still takes priority when both are on", () => {
         const sim = createSim();
         const { store, sync } = createClient(sim, true, true);
