@@ -88,7 +88,7 @@ import { WardrobeLook, cleanLook, saveOutfit, wearOutfit } from "../content/ward
 import { weaponBonusText, weaponStatText, weaponStats } from "../content/weaponStats";
 import { getWeapon, getWeaponDamageKinds, getWeaponStyle } from "../content/weapons";
 import { CombatTaskStatus, CombatTracker } from "../core/CombatTracker";
-import { ChestAction, shouldAutoEquip } from "../core/Loot";
+import { ChestAction, shouldAutoAlch, shouldAutoEquip } from "../core/Loot";
 import { Hero, HeroOptions, RunResult, Sim, TICKS_PER_SECOND } from "../core/Sim";
 import {
     CardCaps,
@@ -3158,7 +3158,7 @@ export class GameClient implements GameFrameHandler {
 
     private afterReroll(sim: Sim): void {
         if (sim.state === "chest" && this.autoChestAction(sim)) {
-            // Auto equip takes the new item, with no casket to burst open
+            // Auto equip takes or alches the new item, with no casket to burst open
             this.syncOverlay();
         } else if (sim.state === "chest") {
             const chest = getChestView(sim);
@@ -5282,10 +5282,16 @@ export class GameClient implements GameFrameHandler {
         if (this.display.autoAlch) {
             return "alch";
         }
+        if (!this.display.autoEquip) {
+            return undefined;
+        }
         const item = getItem(chest.itemId);
-        return this.display.autoEquip &&
-            shouldAutoEquip(sim.gear, sim.gearUpgrades, item, chest.upgrades)
-            ? "take"
+        if (shouldAutoEquip(sim.gear, sim.gearUpgrades, item, chest.upgrades)) {
+            return "take";
+        }
+        // Auto equip alches what's worse in a stat and better in none
+        return shouldAutoAlch(sim.gear, sim.gearUpgrades, item, chest.upgrades)
+            ? "alch"
             : undefined;
     }
 

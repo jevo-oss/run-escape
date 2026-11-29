@@ -10,6 +10,11 @@ the version in the corner).
 - Crash reports, by trippy22: the website can send what went wrong when the game crashes or fails
   to start, to help fix it. Share run stats in Settings turns them off too.
 
+### Changed
+
+- Auto equip also high alches casket gear that's worse in a stat and better in none, leaving set
+  pieces to you.
+
 ### Fixed
 
 - The victory screen opens when a Soulreaper axe's Harvest lands the final blow, and the Tombs'

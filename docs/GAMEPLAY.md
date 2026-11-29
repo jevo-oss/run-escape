@@ -502,8 +502,9 @@ version and how to run it.
 - **Auto equip** (off by default, in Settings and the pause menu) equips casket gear into empty
   slots, or replaces gear only if no stat bonus decreases as shown and at least one increases,
   including Armoury and endless upgrades: a stat lower by less than the casket shows (2.5% against
-  3%, both +3%) counts as the same. Equal gear, trade-offs and utility items still ask. Replacing a
-  worn set piece always asks, even before its set bonus is active or when upgrading within the
+  3%, both +3%) counts as the same. Gear that's the other way round, a stat lower and none higher, is high alched instead, with a
+  line saying so. Equal gear, trade-offs and utility items still ask. Replacing or alching against a
+  worn set piece always asks, and so does an offered set piece, even before its set bonus is active or when upgrading within the
   same set. Replaced gear is high alched as usual, with a line saying what was equipped and alched.
   Auto alch takes priority if both settings are on. Production Prodigy wears gear by the same rule.
 - **Elites** (golden, bigger, about one a minute) drop **reward caskets**, and any enemy can

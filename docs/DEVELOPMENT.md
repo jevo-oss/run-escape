@@ -2887,7 +2887,9 @@ Auto alch comes first. Auto equip goes by `Loot.shouldAutoEquip`, as Production 
 the sim: the stats as upgraded and rounded as the casket shows them (`stats.compareStatValues`,
 which its Wearing and New table uses too, through `stats.pairStats`), none lower and at least one
 higher. So it takes what the table's Difference shows only in green, though a stat can be lower
-by less than a shown step (2.5% and 3% both show +3%). It's not the rarity-based `shouldWear`, and
+by less than a shown step (2.5% and 3% both show +3%). The other way round (none higher, at
+least one lower, `Loot.shouldAutoAlch`) it alches, though not a set piece offered or worn, nor
+into an empty slot; Production Prodigy alches whatever it doesn't wear. It's not the rarity-based `shouldWear`, and
 it never replaces a worn set piece. Only an automatic answer gets a line saying what it did (`autoChest`
 remembers which casket it was). In co-op the casket stays hidden, though the menu still opens,
 until the host's frame brings the answer back. One that's lost or turned away would leave nothing
