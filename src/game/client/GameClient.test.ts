@@ -1152,8 +1152,8 @@ describe("auto equip", () => {
     test.each([
         ["rune_boots", "rune_boots"],
         ["climbing_boots", "dragon_boots"],
-        ["dragon_boots", "rune_boots"],
         ["void_melee_helm", "slayer_helmet"],
+        ["slayer_helmet", "void_melee_helm"],
         ["crystal_helm", "corrupted_crystal_helm"],
         ["rune_boots", "shark"],
     ])("keeps the prompt for %s to %s", (wornId, offeredId) => {
@@ -1185,6 +1185,24 @@ describe("auto equip", () => {
         expect(sim.gear.head).toBe("rune_full_helm");
         expect(sim.chests).toHaveLength(0);
         expect(store.getSnapshot().overlay).toBe("none");
+    });
+
+    test("alches gear worse in a stat and better in none", () => {
+        const sim = createSim();
+        sim.equip("dragon_boots");
+        sim.takeEvents();
+        const { store, sync } = createClient(sim, false, true);
+        offer(sim, "rune_boots");
+        const coins = sim.coins;
+        const worth = sim.alchValue("rune_boots", 0);
+        sync();
+        expect(sim.gear.feet).toBe("dragon_boots");
+        expect(sim.chests).toHaveLength(0);
+        expect(sim.coins).toBe(coins + worth);
+        expect(store.getSnapshot().overlay).toBe("none");
+        expect(store.getSnapshot().toasts.map((t) => t.text)).toEqual([
+            `High alched Rune boots for ${worth.toLocaleString()} coins`,
+        ]);
     });
 
     test("auto alch still takes priority when both are on", () => {

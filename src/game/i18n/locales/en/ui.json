@@ -88,7 +88,7 @@
     "pause.title.paused": "Paused",
     "settings.auto_alch.desc": "Turns every casket's item into coins as it opens, without stopping the run. Comes before Auto equip",
     "settings.auto_alch.name": "Auto alch",
-    "settings.auto_equip.desc": "Wears casket gear when its slot is empty, or when it's better in a stat and worse in none. It never takes off a set piece, and Auto alch comes first",
+    "settings.auto_equip.desc": "Wears casket gear when its slot is empty, or when it's better in a stat and worse in none, and alches gear that's worse in a stat and better in none. It leaves set pieces to you, and Auto alch comes first",
     "settings.auto_equip.name": "Auto equip",
     "settings.auto_pause.desc.mouse": "Pause the run when you click away from the game",
     "settings.auto_pause.desc.touch": "Pause the run when you leave the game",

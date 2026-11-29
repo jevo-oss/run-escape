@@ -3,6 +3,13 @@
 What's changed in Run Escape, newest first. The game shows this on its title screen too (click
 the version in the corner).
 
+## Unreleased
+
+### Changed
+
+- Auto equip also high alches casket gear that's worse in a stat and better in none, leaving set
+  pieces to you.
+
 ## 0.38.0 - 2026-11-27
 
 ### Added
