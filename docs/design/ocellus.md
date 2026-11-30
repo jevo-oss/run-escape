@@ -1,0 +1,573 @@
+# Ocellus: the fight's plan
+
+A plan, written 2026-11-30 on the `ocellus` branch, before anything is built. Dynny asked for it
+that day. The fixed points in section 1 are his, with his update of the same afternoon: **a fight
+of our own, not a copy of the raid's, on a map we build**. Everything else, the attacks and all the
+numbers, is a proposal to tune by playtest. The real fight and its cache assets are the
+inspiration and the parts bin (sections 2 and 3). The bar is what the earlier fights learnt:
+Zachariah's playtests (`justiciar-zachariah.md`, section 1: the player acts and doesn't only dodge,
+an attack about every 1.3 s, lots of effects, hitboxes exactly as drawn), Yama's and the generals'
+plans (`yama.md`, `varrock-generals.md`), Phosani's principles (`phosanis-nightmare.md`, section
+2), real assets before overlays, and a phone under 69k triangles.
+
+Research notes, cache dumps, probes and screenshots are outside the repository, in
+`~/assistant/plans/ocellus/` on the build VM (`RESEARCH.md` there lists them).
+
+## 1. Dynny's brief (fixed)
+
+- **A new standalone boss fight: Ocellus**, the final boss of The Fractured Archive, OSRS's fourth
+  raid (released 2026-10-20): a Guardian of Guthix trying to ascend and take Guthix's place.
+- **The hardest fight in the game so far**: harder than the Awakened four and Justiciar Zachariah.
+- **The newest flagship fight.**
+- **Map and fight designed together**: the map changes during the fight, and his attacks change the
+  map.
+- **Unique, not the OSRS fight 1:1, on a custom map** (Dynny's update, 2026-11-30 16:38Z): his
+  identity and themes (Guthix, ascension, the void, portals, the archive, the Blade), his models,
+  animations, spot animations and locs, and the music are the inspiration. The mechanics and the
+  arena are ours.
+- **Engine changes are fine** if the plan needs them: plan them (section 11).
+- **Music: "Ascension".**
+
+**Ours to tune:** every attack, number and timing below, the hero and their button, the unlock,
+the rewards and hard mode. Section 15 asks what most needs his answer.
+
+## 2. What the real fight is (in short)
+
+From the OSRS Wiki's Ocellus and Fractured Archive strategy pages (sources in `RESEARCH.md`).
+Four phases on a round platform over the void, for a team (solo: 2,500 hitpoints in phase 1 and
+5,250 after):
+
+| Phase | What happens                                                                                                                                                                                                                                                                                                      |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | He walks quadrant to quadrant throwing earth (orange) and water (blue). At each stop he gathers energy through seven cracks the team blocks by standing on them; then a slam. At 66% he gathers four times from the middle and releases what wasn't blocked. Four censers give one boon each.                     |
+| 2     | The room is split into quadrants by orange and purple portals: purple ones fire, where the orange ones cross is safe, and an orange one carries the team to the next quadrant. The Blade stores damage done to it, and he takes half of it.                                                                       |
+| 3     | He wields the Blade and breaks the room into four diagonal quadrants, with floating rocks to jump between them. He chases a tank, sweeps, spins void, floats and erupts the floor (Untether), and sends void bombs (Rift, Siphon, Augmenter). At 75, 50 and 25% he destroys the quadrant you're on: stay and die. |
+| 4     | The last platform. He turns the floor round him to void and deflects one style, then the other; tears half your hitpoints into a soul fragment to fetch back; and drops void chains on your tile every 1.2 s.                                                                                                     |
+
+The Archive's music changes as he takes up the Blade: "Ascension" (track 894, Artur Baryshev, 7:05)
+plays from phase 3, in place of "Artifacts of Old".
+
+## 3. What we take, and what's new
+
+| Taken from OSRS (inspiration or assets)                                                                                                     | Ours                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ocellus himself: his three forms, every animation, spot animation and his voice lines' tone                                                 | Every attack's shape, timing and counterplay, and how the four phases are built                                                               |
+| A round Guthixian platform over the void; the octagon and its compass-rose floor                                                            | **The Archive's Heart**, a ScapeRune arena of our own: the platform, four island stacks off its corners, the lower Archive seen through holes |
+| Portals, orange and purple                                                                                                                  | **Gates** (orange, ours to use, to the islands) and **rifts** (purple, his, that his volleys and your bolts pass through)                     |
+| The Blade, and his lost arm                                                                                                                 | **The Blade refuses him**: in phase 2 it stands in the floor, charged by your bolts and his own volleys, and throws him off when it's full    |
+| A room destroyed quadrant by quadrant                                                                                                       | **You choose what he destroys**: Unleash breaks the quadrant you're standing on, and your Anchor can hold it                                  |
+| A soul fragment to fetch back                                                                                                               | Flung across the gaps or onto an island, so fetching it is a crossing                                                                         |
+| Void chains crashing on your tile                                                                                                           | Kept close to the real, as phase 4's footwork                                                                                                 |
+| The six Guthixian artefacts in the room's hall (Fresnel casing, Chainlinks, Fragment, Mask, Anchor, Lantern)                                | **The Anchor** is the fight's button; four of the others are boons on the islands, which he devours as he climbs                              |
+| Ascension crossbows, the raid's own weapon                                                                                                  | The hero's weapon (section 6)                                                                                                                 |
+| The final platform                                                                                                                          | **Ascension is the clock**: in phase 4 he rises, the floor falls ring by ring, and only the Anchor drags him down                             |
+| Dropped: tanks, prayers and style switching, censers, energy cracks, Untether, Void Spin, Insolence, void vines, deflects, the team scaling |                                                                                                                                               |
+
+The real fight is a team's and a prayer-switcher's. Ours is one player on the move, so everything
+that asks for a second player or an overhead prayer is gone, and what's left is redone as
+something to read on the floor and something to do about it.
+
+## 4. Shape
+
+|             | Zachariah (`zachariah`)           | Awakened four (Act II)           | **Ocellus**                                                      |
+| ----------- | --------------------------------- | -------------------------------- | ---------------------------------------------------------------- |
+| Who         | The Saradominist                  | Each map's adventurer            | **The Archivist**, a Guthixian with Ascension crossbows (6)      |
+| Danger from | The court's statues, him up close | Him and his map's rule           | **The floor itself**, which he takes away, and him               |
+| The button  | Smite                             | Chop, Blackstone, Kindle, Shadow | **Anchor**: holds the floor, binds him, drags him out of the sky |
+| Phases      | 3, a kneel between                | 3                                | **4**, each a new place to stand                                 |
+| Length      | 4-5 min for a person              | 1:34-2:27 for the careful bot    | **5-7 min for a person** (section 9)                             |
+| Music       | Blade of Forgotten Justice        | Blood Rush and the others        | **Artifacts of Old, then Ascension** from phase 3 (section 10)   |
+
+## 5. The arena: the Archive's Heart
+
+A ScapeRune recipe (`scaperune/maps/archiveHeart.ts`, recipe `ocellus`) on one map square, built
+from the Archive's own kit but laid out by us. The real room (map square 64,88, level 1) was looked
+at for its parts and look, not cut: it's a plain octagon on a corridor, made for a raid team.
+
+### 5.1 Layout
+
+```
+                N
+     [NW island]       [NE island]        islands: 7 x 7, shelves round their back
+          \  gate     gate  /            gates: one on the island, one on the rim
+           .-----------------.
+         /    NW   |   NE     \           the platform: an octagon 27 across
+        |          |           |          seams: N-S and E-W, 2 tiles of floor that
+     W  |-------[HEART]--------|  E              fall at phase 3 (stepping stones stay)
+        |          |           |          the Heart: 5 x 5 in the middle, the last floor
+         \    SW   |   SE     /
+           '--------+--------'
+          /  gate   |   gate  \
+     [SW island]  bridge  [SE island]     the bridge: the way in, which falls behind you
+                    |
+                  start
+```
+
+- **The platform**: an octagon 27 tiles across, its floor a `FloorDef` of the Archive's Guthixian
+  floor tiles (locs 63207 and 63224, models of 16 and 22 triangles: cheaper than the Wardens' 52 a
+  slab) in grey with the purple compass rose of the real room's floor laid through it, eight spokes
+  from the Heart to the rim. The rose is the room's own look, not a mechanic painted on: but the
+  Rending Charge (7.1) runs down its spokes, so a player learns to read it. Section 14 has the risk.
+- **The Heart**: a 5 by 5 dais in the middle (the real room's centre piece, 62955), solid until the
+  very end. The Blade rises from it in phase 2.
+- **Four quadrants** (NE, NW, SE, SW), each a floor `group`, split by **seams**: the N-S and E-W
+  lines from the Heart to the rim, two tiles wide. The seams are floor until phase 3. Two
+  **stepping stones** per seam (2 by 2, at 6 and 10 tiles out, drawn as the jump platforms,
+  62686-62690) stay when they fall.
+- **Four gates**, one on each diagonal face of the rim, each paired with a gate on its island
+  (section 8). Dormant (62684, unlit) in phase 1, open from phase 2.
+- **Four islands**, 7 by 7, 4 tiles of void off each corner, with the Archive's shelves (62777,
+  62778, fallen 62781) round their back edge and a plinth with one artefact (62964-62969) in the
+  middle. They're out of his reach, but not out of the fight (section 8).
+- **The bridge**: 3 tiles wide from the south rim to the start, as the real room's entrance is. It
+  falls behind the player as the fight starts (the seal).
+- **The rim**: the Archive's roots (62769, 62770) on the eight corners and its four braziers
+  (62894, 62895) between, lit. No wall: the edge is a drop into the void, as the Owl's Court's is
+  (`look.edge` null).
+- **Below**: black void, and 65 to 125 under the floor, **the lower Archive**: shelves, roots and
+  a faint purple glow (map-depth.md, Part 2's "black void with a lit ledge below"). Only seen
+  through holes in the floor, so it costs a phone nothing until the floor goes (`FloorDef.under`
+  draws only what's near a hole).
+
+Lit (`MapDef.lighting`): the braziers, a faint purple from every hole in the floor (more holes,
+more void light: the room darkens and purples as he wins), Ocellus's own glow, the Blade's light in
+phase 2, the gates' orange.
+
+### 5.2 How the map changes, phase by phase
+
+| Phase                | The map                                                                                                            | What changes it                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Start                | Whole platform, the bridge, dormant gates, four lit islands                                                        | The bridge falls behind you as his intro ends                                                                   |
+| 1, the Keeper        | Whole platform; tiles crack and fall where his earth lands, and come back                                          | Earth bolts crack a tile (falls 3 s later, back 10 s after); the Rending Charge weakens the spokes it runs down |
+| 1 → 2                | The Heart splits open, the gates light, the Blade rises from the Heart                                             | His transformation (14837); the Blade's root fire (4281)                                                        |
+| 2, the Blade         | The Blade in the middle; its hand sweeps the platform; rifts open and close; gates open to the islands             | The hand scars where it's crossed; he devours an island you stay on too long                                    |
+| 2 → 3, the Sundering | The seams fall: four quadrants on their own, crossed by stepping stones, gates and the Heart. Two islands crumble  | His P2 → P3 (14878, 14881): the Blade's first swing                                                             |
+| 3, Unbound           | Quadrants are lost one at a time, the one you stood on; stones are shattered and come back; the void shows through | Unleash drops your quadrant unless it's anchored; Cleave shatters the stones it crosses                         |
+| 3 → 4, Obliteration  | Everything but the Heart and two rings round it falls. The other two islands go                                    | "Run.", and the floor falls from the rim in over 4 s                                                            |
+| 4, Ascension         | A disc of floor, smaller every 12 s; he hangs above it                                                             | The void eats a ring from the edge; your Anchor pulling him down puts a ring back                               |
+| Victory              | The floor rebuilds outward from the Heart, shelves rise on the islands again                                       | His death (14872, 4274-4276); the Blade falls into the Heart (4280)                                             |
+
+Every tile that falls goes the way the Wardens' floor does: warned (its tremor and the light in
+its seams), then gone, and whoever was on it is put on the nearest floor and hurt
+(`ArenaFloor`, `Hero.drag`). The floor never cuts the player off from the Heart (`drop.islands`
+false) until phase 4, where the disc is all there is.
+
+## 6. The hero: the Archivist
+
+A fight adventurer (`CharacterDef.only: "ocellus"`), never in the roster, as the Inquisitor and the
+Saradominist are. Guthix's vestments (mitre 10454, robe top 10462, legs 10466, cloak 10448) and
+**Ascension crossbows** (34681), the raid's own two-handed pair, new to the game as a weapon:
+
+- `kind: "missile"`, fired left and right in turn (player seqs 15113 and 15115; ready 15110, walk
+  15111, run 15112), bolts as spot animation 4437 (its model, 3135, is to be checked by eye: it may
+  be an older bolt the new one reuses).
+- A ranged hero against a boss who chases in phase 3: kiting is the play, and **bolts pass through
+  portals**, which phase 2 is built on.
+- Moves 20% faster (as the Inquisitor), so 4 tiles a second. Tuned, like the Awakened, at the shop's
+  every upgrade (`META=max ARMOURY=max`), with **every hit through armour** (`MapDef.hits`,
+  `OCELLUS_HITS`). The numbers below take 50 hitpoints as a full save's.
+
+**Anchor** (`MapDef.fight.ability`, Space / the pad's bottom button / the big touch button). The
+Guthixian anchor from the real room's hall (loc 62968, 284 triangles), thrown down where you stand,
+for 6 s, every 10 s:
+
+1. **It holds the floor**: no tile within 2 of it falls while it stands (it cracks instead). In
+   phase 3 a quadrant with an anchor in it survives Unleash, cracked (7.3).
+2. **It binds him**: if he's within 4 tiles as it lands (5 while his guard's down), its chain
+   (Ocellus's entangle, 4290-4292) catches him: stunned 2.5 s, guard down, double damage. Then 8 s
+   when it only drops his guard (Zachariah's `stunGrace`, so it can't lock him).
+3. **It drags him down**: in phase 4, from up to 5 tiles under him, it pulls him out of the sky for
+   4 s (7.4), and the ring the void last took comes back.
+
+One button, three uses, all about the floor and holding him to it: Guthix's balance against his
+climb. A press too soon is held 0.3 s, as Smite's is.
+
+## 7. Ocellus, phase by phase
+
+Hitpoints **16,000** to start (section 9). Phases by hitpoints (`BossPhasesDef` without totems),
+each threshold a pause of 2.4 s in which he's untouchable and the map changes, with the boss bar a
+full bar a phase (`barPerPhase`):
+
+| Phase         | Hitpoints | His form                          | An attack every                  | New to read                                    |
+| ------------- | --------- | --------------------------------- | -------------------------------- | ---------------------------------------------- |
+| 1, the Keeper | 100-72%   | Hooded, robed (npc 16674)         | 1.2 s                            | Earth, water, the spokes                       |
+| 2, the Blade  | 72-44%    | Rooted arm, reaching (16675)      | × 0.9 (Blade's on its own clock) | The hand, rifts, the Blade's charge, the gates |
+| 3, Unbound    | 44-14%    | The Blade in a root arm (16677)   | × 0.85                           | Slash, Cleave, Unleash, Siphon, void entities  |
+| 4, Ascension  | 14-0%     | The same, risen (idle high 14841) | × 0.8                            | The rings, chains, the beam                    |
+
+He reaches anywhere on the platform with his spells, so there's no leash; in phase 3 he walks after
+you (3 tiles a second, slower than you) and his melee reaches 3 tiles.
+
+Each attack below gives its tell (what's in the world), its hitbox (what's drawn is what's hit),
+the counterplay, what it does to the map, and a number to start from. Damage is out of a full
+save's 50 hitpoints, through armour.
+
+### 7.1 Phase 1: the Keeper
+
+He keeps the Archive as he always has, still believing it. He stands off, teleports round the rim
+and casts.
+
+| Attack             | Tell                                                                                               | Hitbox                              | Counterplay                                    | The map                                                                 | Damage | Warning      |
+| ------------------ | -------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------- | ------ | ------------ |
+| **Earth**          | Orange bolt (4231, 4232) arcs from his hand to where you stood; the tile glows as it lands         | 1.3 tiles round the tile            | Keep moving                                    | That tile cracks, falls 3 s later and comes back 10 s after             | 5      | 0.9 s flight |
+| **Water**          | Blue bolt (4228-4230) fast and straight at you                                                     | 0.4 radius                          | Step aside as it leaves his hand               | Pushes you 1.5 tiles: off a cracked tile, or over an edge into the drop | 4      | 0.7 s windup |
+| **Rending Charge** | He charges (14809, 4260); four spokes of the rose light from him (4236-4259), straight or diagonal | 1.6-wide strips from him to the rim | Stand between spokes, 3 or more tiles from him | Tiles on a lit spoke go fragile; lit again, they fall                   | 9      | 1.3 s        |
+| **Keeper's Step**  | He's gone in a flash (14812, 4266) and back on the rim's far side (14813, 4267)                    | None                                | Turn and find him                              |                                                                         |        |              |
+
+From 85% the Rending Charge comes as a pair (straight, then diagonal 0.6 s later): the pockets
+between are 22.5° wide, wide enough only 3 tiles or more from him, so close in isn't safe.
+
+**Fighting back.** A Rending Charge that catches no one leaves him **expended** (14810): his guard's
+down 2 s, double damage, gold. The Anchor binds him from 4 tiles, so the play is to stand at 3 to 4
+tiles between two spokes, throw the anchor as the charge goes off, and shoot him through his stun.
+His earth cracks the floor round you; your anchor stops it falling (a ring of 2), so it's a shield
+too.
+
+### 7.2 Phase 2: the Blade
+
+The kneel: he reaches into the Heart (his transformation, 14837 and 4268), it cracks open in root
+fire (4281), and the Blade rises (4280) and stands there. He can't lift it: that's what cost him
+his arm. So he fights through it, and the gates light (62685).
+
+| Attack          | Tell                                                                                                 | Hitbox                                                                                 | Counterplay                                                                                 | The map                             | Damage            | Warning      |
+| --------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------- | ------------ |
+| **The Hand**    | The Blade's shadow-slash (4335) runs from the Heart to the rim and turns, 50° a second, all the time | A line 1.2 wide from the Heart's edge to the rim, with a notch 1.5 wide at 6-7.5 tiles | Cross it near the Heart (its middle moves slower than you), through its notch, or by a gate | Scars where it's crossed (cosmetic) | 7 (once a second) | Always there |
+| **Two Hands**   | From 55%, a second hand opposite                                                                     | As above                                                                               | As above, with half the room between                                                        |                                     | 7                 |              |
+| **Rift Volley** | A purple rift opens by him and its twin 6-8 tiles behind you (4271, 4272)                            | Five bolts (4269), 0.25 s apart, out of the twin at you                                | Keep moving; or stand so the **Blade's between you and the twin**                           | Rifts close after 4 s (4273)        | 6 each            | 1.2 s        |
+| **Discharge**   | The Blade pulses (4305) and a ring goes out from the Heart, with gaps where the hands are            | 1 tile thick, 6 tiles a second                                                         | Go through where a hand is, or be out of its way                                            |                                     | 6                 | 1.0 s        |
+
+**The Blade refuses him.** The Blade (npc 16683, its own idle 14946) has a charge, shown on its own
+bar. Your bolts that hit it charge it; his rift bolts that hit it charge it three times as much.
+Full, he reaches for it ("It is mine!"), and it throws him off: stunned 4 s, guard down, and the
+charge lands on him as 6% of his hitpoints. Then it starts again. Expect two or three a phase. The
+play is to stand where his volleys go through the Blade, and to spend spare bolts on it when he's
+out of reach.
+
+**The rifts are yours too.** Your bolts that go into his twin rift come out of the one by him,
+behind his guard: half as much again. So a rift volley is something to step out of and then shoot
+back into.
+
+**The gates.** Walking into a rim gate takes you to its island (section 8), and back the same way,
+0.4 s untouchable as you go. The hand can't reach the islands, so a gate is the way across the
+hand when it's against you. But he devours an island you stay on (section 8).
+
+### 7.3 Phase 3: Unbound
+
+The Sundering, the kneel into phase 3: the Blade answers him at last. A new arm of Guthix's roots
+grows from his shoulder (14878, 4282, 4283, 14881), he takes the Blade, and its first swing breaks
+the platform: **the seams fall** (four quadrants, crossed by the stepping stones and the Heart),
+and two islands crumble into the void (falling debris 4346-4348). **Ascension** starts here.
+
+He walks after you now, with the Blade.
+
+| Attack            | Tell                                                                                                                          | Hitbox                                                       | Counterplay                                                                                                                     | The map                                                                          | Damage                | Warning |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------- | ------- |
+| **Shadow Slash**  | The Blade drawn back (14846, held on its first frame till it's due)                                                           | A 100° cone, 3.2 tiles                                       | Out of the cone or out of reach                                                                                                 | Leaves void cracks (62703, 4323) on the floor it crossed, 4 s                    | 8; cracks 2 per 0.5 s | 0.8 s   |
+| **Cleave**        | The Blade raised high (14848); its lightning (4338) runs out along the floor                                                  | A strip 2 wide, 9 long, running out at 15 tiles a second     | Step off the strip. Missed, his guard's down 2 s                                                                                | **Shatters the stepping stones it crosses** (back 8 s later)                     | 10                    | 1.0 s   |
+| **Unleash**       | He rises (14857, 14858) and the quadrant you're on glows from end to end (4317-4320, turned to it)                            | The whole quadrant                                           | **Leave it**: a stone, the Heart or its gate. Or anchor it                                                                      | **The quadrant falls**, for the rest of the fight. Anchored, it cracks and stays | 18                    | 3.0 s   |
+| **Soul Siphon**   | His hand out (14855); half your hitpoints torn out of you as a fragment (4309-4311), flung to the farthest quadrant or island | None: it can't be dodged                                     | **Fetch it** before it drifts back to him (1 tile a second): stones, gates                                                      | The reason to cross                                                              | Half of what you have | 1.0 s   |
+| **Void entities** | Every 20 s, one is thrown onto a quadrant you're not on                                                                       | Rift: a burst 3 tiles round after 8 s. Siphon: a beam to him | **Rift** (16678): shoot it down (60). **Siphon** (16679): stand in its beam to block it (you heal 1 a second), or shoot it (80) | Makes you cross                                                                  | Rift 10               | 8 s     |
+
+**Unleash is the phase.** He destroys the quadrant you stand on as he casts it, so where you are
+when he rises is where the floor goes: the player chooses. He casts it at most twice in the phase
+on quadrants that fall, and never while only two stand, so phase 3 ends with two to four quadrants
+left: all four, if every Unleash was anchored. After it he's slow to come down (14861): guard down
+2 s.
+
+**The fragment.** Fetched, you get your hitpoints back. Reaching him, he heals ten times what it
+held. It's flung where the floor's worst for you, often an island, so it's a crossing under
+pressure. It never takes the last hitpoint.
+
+**Fighting back.** Kite him round a quadrant and make his Cleave miss (2 s open); anchor him as he
+comes down from an Unleash (bind 2.5 s, double); shoot the Siphon's beam's source when you can't
+stand in it.
+
+### 7.4 Phase 4: Ascension
+
+Obliteration, the kneel into phase 4: "Run." Everything falls from the rim inwards over 4 s but the
+Heart and two rings round it (a disc about 9 across); the last two islands go. He rises above the
+Heart, the room darkens, and the void's purple light comes up through the holes.
+
+He's above the floor now (`BossState.lift`), and takes a quarter of every hit. Every 12 s the void
+takes the outer ring of what's left. **Your Anchor, thrown within 5 tiles of the point under him,
+drags him down**: grounded 4 s, guard down, double damage, and the ring the void last took comes
+back. When the Heart's last tile goes, he's ascended: the void takes you, and the run's lost
+("Ascension").
+
+| Attack          | Tell                                                                        | Hitbox                                                  | Counterplay                                | The map                    | Damage | Warning |
+| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------ | -------------------------- | ------ | ------- |
+| **Void Chains** | A chain circles over you (4340), and crashes (4339): six times, every 1.2 s | Your tile, 0.7 round its middle                         | Step a tile each time                      | Each crash cracks its tile | 6      | 1.2 s   |
+| **The Beam**    | He points the Blade down at you (14850, 4294)                               | A strip 1.6 wide from under him through you to the edge | Step off it                                |                            | 12     | 1.2 s   |
+| **Soul Siphon** | As in phase 3                                                               |                                                         | The fragment's on the far edge of the disc |                            |        |         |
+
+With nothing done, the disc goes in about 50 s, and he can't be killed in time at
+a quarter of the damage. With every anchor dragging him down (every 10 s for 4 s, at double) the
+floor holds and he dies in about 45 s. The Anchor is the phase.
+
+**His death.** The Blade falls from his hand into the Heart (14872, 4274-4276, 4280), and the floor
+rebuilds from the Heart outwards (`raise`, tile by tile), the islands' shelves rising out of the
+void: the Archive kept.
+
+### 7.5 The dodge arithmetic
+
+The Archivist moves 4 tiles a second, radius 0.35. Every warning leaves a person's reaction (a
+quarter of a second) over what the step takes, as `awakened-vardorvis.md` asks:
+
+| Attack                   | To be clear                                       | Takes  | Warning                  | Spare       |
+| ------------------------ | ------------------------------------------------- | ------ | ------------------------ | ----------- |
+| Earth                    | 1.3 + 0.35 from its tile                          | 0.41 s | 0.9 s                    | 0.49 s      |
+| Water                    | 0.4 + 0.35 sideways                               | 0.19 s | 0.7 s                    | 0.51 s      |
+| Rending Charge           | 0.8 + 0.35 sideways                               | 0.29 s | 1.3 s                    | 1.01 s      |
+| The Hand, near the Heart | its middle moves slower than you                  | —      | always                   | —           |
+| Rift Volley (each bolt)  | 0.4 + 0.35 sideways                               | 0.19 s | 1.2 s, then 0.25 s apart | keep moving |
+| Discharge                | a hand's gap, or out of the ring's way            | —      | 1.0 s                    | —           |
+| Shadow Slash             | out of a 3.2 cone from 2 tiles                    | 0.46 s | 0.8 s                    | 0.34 s      |
+| Cleave                   | 1 + 0.35 sideways                                 | 0.34 s | 1.0 s                    | 0.66 s      |
+| Unleash                  | at most 6 tiles to a stone, the Heart or the gate | 1.5 s  | 3.0 s                    | 1.5 s       |
+| Void Chain               | a tile                                            | 0.25 s | 1.2 s                    | 0.95 s      |
+| The Beam                 | 0.8 + 0.35 sideways                               | 0.29 s | 1.2 s                    | 0.91 s      |
+
+The Hand is the one that can't be outrun at the rim (its tip moves 8.7 tiles a second there): it's
+crossed, not fled, and its notch and the gates are the ways over.
+
+## 8. The islands and the artefacts
+
+Each island has a plinth with one of the Archive's artefacts (the real room's hall has six on
+pedestals). Stepping on the plinth takes it: a boon for the rest of the fight, shown on the HUD
+beside the Anchor.
+
+| Artefact (loc)             | The boon                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| **Lantern** (62969)        | Lights the void: every warning a quarter of a second longer for you (its light) |
+| **Mask** (62967)           | The next hit that would kill you leaves you at 1, once                          |
+| **Fresnel casing** (62964) | Your next ten bolts hit for three times                                         |
+| **Chainlinks** (62965)     | The Anchor's chain reaches 6, and binds 1 s longer                              |
+
+**He devours what's left.** Open from phase 2. An island you stay on for 6 s starts to go (its
+shelves glow and shed debris, 4346), and goes 3 s later: the gates are a way through, not a place
+to hide. At the Sundering and at Obliteration he takes two islands each, the ones whose artefacts
+are still there first, and each artefact he takes heals him 3% ("The Archive is mine to read."). So
+the player's asked to cross over mid-fight, under his rifts, to claim them while they can.
+
+The Fragment (62966) is in the Blade (it's what charges), and the Anchor (62968) is the button: so
+all six of the hall's artefacts are in the fight.
+
+## 9. Why it's the hardest, and the numbers to aim at
+
+The hardest fights today, by the bots (`awakened-vardorvis.md` 10, as they are since 2026-11-13,
+`META=max DODGE=1`, seeds 1 to 200): the careful bot wins 36% (Duke) to 96% (Whisperer) on
+normal, the reacting bot (`REACT=0.25`, a person's reaction) 4% (Vardorvis) to 13%; on hard,
+careful 1% to 19%, reacting 0 to 1. The hardening of 2026-11-12 (careful 1 in 22 to 1 in 29 on
+normal, reacting none) was what Dynny found "way too hard", and eased. Justiciar Zachariah's
+careful bot wins about one in three on normal.
+
+Ocellus should be past all of them, and not back at the hardening's wall:
+
+| Target (normal, `META=max DODGE=1`, 200 seeds) | Ocellus                                                     | The hardest today     |
+| ---------------------------------------------- | ----------------------------------------------------------- | --------------------- |
+| Careful bot wins                               | **15-25%**                                                  | 36% (Duke)            |
+| Reacting bot wins (`REACT=0.25`)               | **1-3%**                                                    | 4% (Vardorvis)        |
+| Hard, careful                                  | **≤ 3%**                                                    | 1% (Duke)             |
+| Hard, reacting                                 | 0                                                           | 0                     |
+| `GOD=1` careful bot's whole fight              | **4:30-6:00**                                               | 1:34-2:27 (Vardorvis) |
+| `ANCHOR=never` (never uses the button)         | **never wins**: phase 4 can't be done                       |                       |
+| `GATES=never` (never takes a gate)             | wins far less: no artefacts, fragments lost, Unleash harder |                       |
+
+What makes it hardest, and what keeps it fair:
+
+- **Length and four phases**: the longest fight, so a win is learnt phase by phase; a death in
+  phase 4 at 3% is the story it's built for.
+- **The floor is a resource that runs out.** Mistakes compound: a quadrant lost in phase 3 is space
+  you don't have in phase 4's opening. No other fight takes room away permanently.
+- **Two clocks at once in phase 4**: the rings and his chains.
+- **Every hit through armour**, 50 hitpoints, no food, the Mask the only second chance (and only if
+  claimed).
+- **But every hit is read**: every warning in 7.5 leaves a person's reaction and more, nothing hits
+  that isn't drawn, the only unavoidable hit (the Siphon) can be got back, and phase 4's clock is
+  answered by a button the player has had all fight.
+
+**Starting numbers**: 16,000 hitpoints (phase 1 4,480, phase 2 4,480, phase 3 4,800, phase 4
+2,240), the attacks in section 7, an attack every 1.2 s. Tune hitpoints first by `GOD=1` to the
+length, then damage and warnings by the wins, as the Awakened were.
+
+### Hard mode
+
+Open once he's beaten, as the other fight maps' are: 1.3 times his hitpoints and damage, and his
+attacks 15% closer together (`HARD_BOSS_INTERVAL`). Ours on top, proposals:
+
+- No artefacts: he's read the islands before you came.
+- Phase 4's void takes a ring every 10 s, not 12.
+- The Void Augmenter (16680) joins the entities: alive, his attacks come 15% faster.
+
+### Unlock, rewards
+
+- **Unlock**: once all four Awakened fights and Justiciar Zachariah are beaten (`fight.requires`
+  takes one map today: section 11.13). He's on the Bosses tab, last.
+- **Pet: Orion** (follower npc 16631, the Blade-wielding look, idle 14882, walk 14883; his robed
+  look is 16632), the trophy's icon the item Orion (34646). 1 in 10 for killing him, certain on
+  hard, as the Dark squirrel is.
+- **The Ascension crossbows' look** on the Wardrobe's found pieces (`FOUND_PIECE_TROPHIES`): for a
+  first kill. A proposal: they're the fight's weapon, never sold.
+- **Combat Achievements** (ideas, all doable every run): _The Archive Holds_ (end phase 3 with all
+  four quadrants), _Refused_ (the Blade throws him off three times in phase 2), _Grounded_ (in phase
+  4, never let the void take more than two rings), _Keeper of Relics_ (claim all four artefacts),
+  _Nothing Lost_ (fetch every fragment), a speed task, and their hard versions. Unleash's and the
+  Siphon's damage go in `except` where a task avoids damage only if they truly can't be avoided
+  (the Siphon can't; Unleash can).
+
+## 10. Music
+
+**"Ascension"** (OSRS track 894, in our cache's music index as MIDI; 7:05), from phase 3, when he
+takes up the Blade, as in OSRS. Before it, **"Artifacts of Old"**, which it replaces there.
+
+How music's wired today: `MapDef.music` names a track, and `GameClient` plays its recording from
+`src/media/music` (the name in lower case with underscores, from the OSRS Wiki) for the whole run
+(`musicFor`, at the run's start). The game never plays the cache's MIDI. So:
+
+- `src/media/music/ascension.ogg` and `artifacts_of_old.ogg`, from the wiki
+  (`File:Ascension.ogg`, 5.95 MB, 7:12). Zachariah already plays another of the Archive's tracks,
+  Blade of Forgotten Justice.
+- A track for a phase (section 11.11): `BossPhasesDef.phases[i].music`, crossfaded by `GameClient`
+  as the phase begins. With only `MapDef.music`, it'd be Ascension from the start, which is a fine
+  first build.
+
+## 11. Engine changes
+
+Each is a field any boss can have, as the Arena fights' were, so a later fight can reuse it.
+
+| #   | Change                                                                                                                                                                                                             | Files / systems                                                                                                                                                                                                                                                         | Why                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 1   | **Portals**: pairs of mouths. A hero walking in comes out of the twin (0.4 s untouchable, 1.5 s before that pair takes them again); a bolt or a boss bullet crossing a mouth comes out of the twin, turned with it | `content/types.ts` (`ArenaFeatures.portals`, `BossAttackDef.rift`), `core/Sim.ts` (`stepPortals`, `stepProjectiles`, `stepBullets`), `core/arena.ts` (mouth crossing), `core/PlayerMovement.ts`, `client/BossFightView.ts` (`drawPortals`), `scripts/game/bossReads.ts` | Gates and rifts (7.2, 8): the fight's biggest new system |
+| 2   | **Floor groups a boss acts on**: drop the group under a hero (`dropGroupUnder`), unless held; keep at least N; `erode` (the outer ring on a clock) and `raiseRing`                                                 | `core/ArenaFloor.ts`, `content/types.ts` (`FloorActionDef`, `FloorPatternDef`), `Sim.floorAct`                                                                                                                                                                          | Unleash, Obliteration, phase 4's rings                   |
+| 3   | **A hold on the floor**: tiles within r of a point don't fall till then (they crack)                                                                                                                               | `core/ArenaFloor.ts` (`hold`), `client/FloorView.ts` (held tiles' glow)                                                                                                                                                                                                 | The Anchor                                               |
+| 4   | **`FightAbilityDef.anchor`**: places a loc for so long, holds the floor, binds the boss in reach, drags down a lifted one                                                                                          | `content/types.ts`, `Sim.useAbility` (`fireAnchor`), `client/BossFightView.ts` (the anchor and its chain), `ui/AbilityButton.tsx`                                                                                                                                       | The button                                               |
+| 5   | **A lifted boss** (`BossState.lift`): drawn higher, a share of each hit while up, pulled down                                                                                                                      | `core/Sim.ts` (`damageEnemy`), `client/GameView.ts` (actor height; bolts aim up at it)                                                                                                                                                                                  | Phase 4                                                  |
+| 6   | **A charge the boss can be refused by**: a stationary enemy that can't die, charged by hits and more by the boss's own bullets; full, it stuns the boss and hits it for a share                                    | `content/types.ts` (`EnemyDef.charge`), `core/Sim.ts` (beside the totems, whose hitpoints are already the charge they need), the boss bar's second bar                                                                                                                  | The Blade (7.2)                                          |
+| 7   | **A soul fragment**: a share of a hero's hitpoints taken into a pickup flung to a spot, drifting to the boss; fetched, it heals; reaching the boss, it heals the boss                                              | `core/Sim.ts` (beside `walkTo.heals` and the food pickup), `Hero` (whose it is), the view (4309-4316)                                                                                                                                                                   | The Siphon                                               |
+| 8   | **Relics on plinths**: stepping on one gives a boon; a boss devours the group it's on                                                                                                                              | `ArenaFeatures.relics`, `core/Sim.ts`, `Hero.relics`, HUD row                                                                                                                                                                                                           | The islands (8)                                          |
+| 9   | **Spokes**: strips out from the boss down set angles (four straight or four diagonal), each one's tiles made fragile                                                                                               | `content/types.ts` (a ground or swing shape), `core/arena.ts`, `bossReads.ts`                                                                                                                                                                                           | The Rending Charge                                       |
+| 10  | **A turning hand**: a line from a point that turns all the time, with a notch                                                                                                                                      | Phosani's sweep (a one-bullet spread that turns each volley) may do: a beam drawn as the slash spot animation along it is the new part, `BossFightView`                                                                                                                 | The Hand                                                 |
+| 11  | **Music by phase**                                                                                                                                                                                                 | `content/types.ts` (`BossPhasesDef.phases[i].music`), `client/GameClient.ts` (crossfade on the phase event)                                                                                                                                                             | Ascension from phase 3                                   |
+| 12  | **What's under the floor, by map**: the lower Archive's shelves, roots and glow                                                                                                                                    | `content/types.ts` (`FloorDef.under` as a kit), `client/FloorView.ts`                                                                                                                                                                                                   | Holes that show the Archive below                        |
+| 13  | **An unlock of several maps**                                                                                                                                                                                      | `content/types.ts` (`fight.requires` as a list), `content/maps.ts` (`isMapOpen`), the map screen                                                                                                                                                                        | After all of Act II's fights and Zachariah               |
+| 14  | **Ascension as a loss**: the floor's last tile gone ends the run                                                                                                                                                   | `core/Sim.ts` (`endRun` with a cause), the results' words                                                                                                                                                                                                               | Phase 4's clock                                          |
+| 15  | **The bot**: gates, rifts (stepping out, shooting back), the Blade's line, choosing the quadrant for Unleash, anchoring, fetching fragments, the rings                                                             | `scripts/game/simulate-run.ts` (`fightMove`, `kitPlan`), `scripts/game/bossReads.ts`, flags `ANCHOR=never`, `GATES=never`                                                                                                                                               | Its numbers are how it's tuned                           |
+
+Already there, and used as they are: the floor's falls, cracks, rebuilds, groups and `drop` action
+and its pit (`ArenaFloor`, `FloorView`, the Wardens'); `BossDef.guard` and `opens`, `stunGrace`;
+`strikeAt`; hitpoint phases, thresholds and `barPerPhase`; `ImpactDef`; `tether` (the Siphon's beam);
+a boss's summons (`summon.thrown`) and `EnemyDef.bursts` (the Rift); `ground` marks with `chain`
+(the void chains); `BossIntroDef` with `pan` and `faces`; `MapDef.lighting`; `MapDef.hits`; trophies
+and pets.
+
+Co-op: section 15 asks. If it's in, portals need the movement prediction to know them (or to be
+corrected as on ice), each hero's Anchor is their own, Unleash takes the quadrant most of the party
+is on, the fragment is the hero's own, and everything that hits where a player stands goes through
+`forEachHeroInReach`.
+
+## 12. On a phone
+
+The budget is 69k triangles at 844 × 390 (the phone's camera at 15 tiles). The Owl's Court is
+46-52k with all its statues, Yama's busiest 62k. Measured from the cache (triangles):
+
+| Piece                                            | Each               | At most on a phone's screen | Plan                                                                                 |
+| ------------------------------------------------ | ------------------ | --------------------------- | ------------------------------------------------------------------------------------ |
+| Floor tile (63207)                               | 16                 | ~300 tiles: 4.8k            | Tops only at rest, as the palace's are                                               |
+| Ocellus, phase 1 / 2 / 3                         | 3.4k / 3.5k / 4.8k | 1                           | The heaviest boss yet: no stand-ins round him                                        |
+| The Blade (npc 16683)                            | 0.8k               | 1                           | The npc, not the loc (2k)                                                            |
+| Gate (62685)                                     | 1.8k               | 2                           | The rim's; an island's gate as its spot animation (4272, 1.7k) only once you're near |
+| Rift (4272)                                      | 1.7k               | 2                           | One pair at a time                                                                   |
+| Unleash's quadrant (4317)                        | 2.8k               | 1                           | One quadrant at a time                                                               |
+| Rending Charge cracks (4236-4259)                | 1.1k               | 4 spokes                    | One spot animation per 3 tiles of spoke, 4 spokes, not 8                             |
+| Shelves (62777), fallen (62781), roots, braziers | 0.3-1.9k           | 2 islands in view, 4 roots  | Islands are mostly off a phone's screen from the platform                            |
+| Void entities (16678-16680)                      | 0.3k               | 2                           |                                                                                      |
+| The lower Archive under the floor                | —                  | near holes only             | Grows as the floor goes; check phase 3's emptiest floor                              |
+
+Busiest by estimate: phase 2 with two rifts and a gate in view about 35k, phase 3's Unleash with
+holes and the lower Archive 40-50k. Each phase's busiest moment is measured with `frameProbe` at
+844 × 390 before its pull request, and `floorLint`'s rough count is held to 69k.
+
+## 13. Build order
+
+Each step is about one agent's job, with its tests and a sim, and lands as its own pull request
+(or a branch of steps, at Dynny's word).
+
+1. **The hero and the crossbows**: the Archivist, the Ascension crossbows weapon (both seqs in turn,
+   the bolt checked by eye, `stances.ts`), `content/ocellus.ts` with the ids, `slim-cache` picking
+   them up. A dev map to fire them on.
+2. **The arena**: `archiveHeart.ts` (platform, Heart, seams and stones as groups, islands, gates as
+   features, the bridge, the rim, the void, lighting), `shippedMaps.ts`, the `MapDef` with `fight`,
+   `test:maps`, `floorLint` and a phone count at rest.
+3. **Phase 1**: Ocellus as a `BossDef` (intro from the Hooded Figure, 16672 to 16674), Earth, Water,
+   Keeper's Step, the Rending Charge (spokes, 11.9), expended guard. The bot reads spokes.
+4. **The Anchor** (11.3, 11.4): hold, bind, the HUD button and its guide; phase 1 played with it.
+5. **Portals** (11.1): the gates first, then rifts; heroes and bolts through; the bot and its tests;
+   co-op's movement if co-op's in.
+6. **Phase 2**: the Blade (11.6), the Hand (11.10), Rift Volley, Discharge, islands open; the
+   threshold set piece.
+7. **Phase 3**: the Sundering, Slash, Cleave and the stones, Unleash (11.2), the Siphon and fragment
+   (11.7), void entities.
+8. **Phase 4**: lift (11.5), the rings, drag-down, chains, the Beam, the loss by Ascension (11.14),
+   his death and the floor rebuilt.
+9. **Islands and artefacts** (11.8), devouring.
+10. **Music by phase** (11.11), the lower Archive (11.12), impacts, lights, the intro's cinematic
+    (the shot editor), a phone pass per phase.
+11. **Unlock (11.13), hard mode, the pet, Combat Achievements**, `GAMEPLAY.md`, `CHANGELOG.md`,
+    `DEVELOPMENT.md`'s Boss fights as data, and the bot's full sweeps (section 9's table).
+
+## 14. Checks, and risks
+
+**Sims.** `MAP=ocellus META=max ARMOURY=max DODGE=1`, 200 seeds, careful and `REACT=0.25`; `GOD=1`
+for the length (20 seeds); `HARD=1`; `ANCHOR=never` (must never win), `GATES=never`; each phase on
+its own with a start-at-phase flag for tuning. `CA=1` for the tasks.
+
+**Tests** (`core/Ocellus.test.ts`): a hero and a bolt through a gate and a rift; Unleash drops the
+quadrant you're on and not an anchored one, and never fewer than two; the stones shattered and
+back; the Blade's charge from bolts and from his volley, and the refusal; the fragment fetched and
+reaching him; the rings on their clock and one back for a drag-down; Ascension ends the run; the
+floor never cuts you off from the Heart before phase 4; every warning's spare time (7.5) as a test,
+as Zachariah's shadows are tested tile by tile.
+
+**Risks.**
+
+- **Too much to read.** Four phases each with a new verb (spokes; the Hand, rifts and the Blade;
+  choosing the quadrant; the Anchor's clock) is the most any fight has asked. The first playtest
+  should be phase by phase (a dev start-at-phase), so each can be judged on its own.
+- **The rose on the floor.** The Owl's Court's checker read as a board game when it was laid as
+  rugs. The rose is the real room's floor, and quiet; the charge's own cracks are the tell. If it
+  reads as painted-on, the spokes go and the charge picks its angles from where you are.
+- **Portals and co-op.** Teleporting heroes are new to the movement rules co-op's prediction shares;
+  a guest's prediction will need them or will jump. Solo first.
+- **Floor and the flow field.** A quadrant falling is a hundred tiles at once: the grid's version
+  goes up and every flow field's worked out again in one tick. Measure the tick (`TICKS=1`).
+- **The phone.** Ocellus's phase 3 model is 4.8k on its own, and gates and rifts are heavy.
+- **The bot.** It has never had to choose where to stand for the map's sake, nor use a portal. Its
+  numbers will lag a person's more than on other fights; the `GOD=1` length and the two bots'
+  bracket are the measures, as for the Awakened.
+- **Not verified here**: how any of it looks in the game (nothing was built or drawn in the
+  game; the real room and the models were looked at in the map viewer and drawn offline), the
+  Ascension bolt's model (4437 has model 3135 and no animation in this cache), the crossbows' seqs on
+  a player, and RuneLite's names for the ids (they're from its current list, but every id used
+  above was checked to exist in `osrs-242_2026-11-03`).
+
+## 15. Open for Dynny
+
+Each with what we'd do if he doesn't say.
+
+1. **The hero.** The Archivist, a Guthixian with Ascension crossbows, made for the fight? Or the
+   player's own pick of Act II's four? _Default: the Archivist._
+2. **Co-op.** Solo only (`fight.solo`), as the first build? _Default: solo first, co-op after, as
+   the team fight OSRS's is._
+3. **How hard.** Careful bot 15-25% and reacting bot 1-3% on normal (section 9): harder than the
+   Awakened as they are, easier than their hardening. _Default: those._
+4. **Phase 4's loss.** The floor running out kills: the fight's only clock. _Default: yes, at 12 s a
+   ring._
+5. **The Archive's music.** Artifacts of Old for phases 1 and 2, then Ascension? Or Ascension
+   throughout? _Default: both, Ascension from phase 3, as in OSRS; Ascension throughout until music
+   by phase is built._
+6. **The unlock.** All four Awakened fights and Zachariah, or the Forgotten Four gauntlet cleared?
+   _Default: the five fights beaten._
+7. **The artefacts.** Four boons on islands he devours? _Default: yes; they can be cut without
+   touching the rest if the fight's too busy._
+8. **Rewards.** Orion 1 in 10 (certain on hard), the crossbows' look for a first kill. _Default:
+   those._
