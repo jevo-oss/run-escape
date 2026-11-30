@@ -106,6 +106,8 @@ export const ARCHIVE_HEART_FEATURES: ArenaFeatures = {
 
 // Seconds a tile his earth lands on shakes before it falls
 const EARTH_FALL = 3;
+// Seconds a stepping stone his Cleave shatters is gone
+const STONES_BACK = 8;
 
 // The Archive's Guthixian floor tile (TFA_FLOORKIT_GUTHIXIAN01_TILE01, FLOOR_SKINS.archiveTile),
 // grey-green stone, and its colours, from dark to light (the cache's HSL: hue 16, saturation 1)
@@ -158,7 +160,13 @@ const TILES: FloorTileRuleDef[] = [
     ...SEAMS.flatMap((s): FloorTileRuleDef[] => [
         { where: chars(ARCHIVE_CHARS.seam[s]), group: `seam_${s}` },
         { where: chars(ARCHIVE_CHARS.seam[s]), group: "seams" },
-        { where: chars(ARCHIVE_CHARS.stone[s]), skin: SKIN.stone, group: `stones_${s}` },
+        // Shattered by his Cleave, a stone's back 8 s later (the floor's 10)
+        {
+            where: chars(ARCHIVE_CHARS.stone[s]),
+            skin: SKIN.stone,
+            group: `stones_${s}`,
+            rebuild: STONES_BACK,
+        },
         { where: chars(ARCHIVE_CHARS.stone[s]), group: "stones" },
     ]),
     ...CORNERS.flatMap((c): FloorTileRuleDef[] => [
@@ -274,8 +282,7 @@ const EARTH: BossAttackDef = {
     cooldown: 0,
     range: 999,
     weight: 4,
-    // Phases 3 and 4 have phase 1's kit till theirs are built (the design's 13, steps 7 and 8)
-    phases: [1, 2, 3, 4],
+    phases: [1, 2],
     seq: OCELLUS_SEQS.projectile,
     windupSpotAnim: OCELLUS_SPOTS.earthCast,
     spotAnim: OCELLUS_SPOTS.earth,
@@ -305,7 +312,7 @@ const WATER: BossAttackDef = {
     impactSpotAnim: OCELLUS_SPOTS.waterImpact,
     speed: 16,
     radius: 0.4,
-    phases: [1, 3, 4],
+    phases: [1],
     wave: { reach: 30 },
     push: { distance: 1.5, seconds: 0.25 },
 };
@@ -321,7 +328,7 @@ const KEEPERS_STEP: BossAttackDef = {
     cooldown: 6,
     range: 999,
     weight: 1.5,
-    phases: [1, 2, 3, 4],
+    phases: [1, 2],
     seq: OCELLUS_SEQS.teleportOut,
     castSpotAnim: OCELLUS_SPOTS.teleportOut,
     impactSpotAnim: OCELLUS_SPOTS.teleportIn,
@@ -342,7 +349,7 @@ const RENDING_CHARGE: BossAttackDef = {
     cooldown: 7,
     range: 999,
     weight: 1,
-    phases: [1, 3, 4],
+    phases: [1],
     toMiddle: true,
     whileHp: { above: 0.85 },
     seq: OCELLUS_SEQS.charge,
@@ -510,6 +517,259 @@ const DISCHARGE: BossAttackDef = {
     impact: { shake: 0.2 },
 };
 
+// ---- Phase 3: Unbound (the design's 7.3) ----
+//
+// The Blade answers him at last: a root arm grows from his shoulder, he takes it, and its first
+// swing drops the seams. Four quadrants on their own now, crossed by the stepping stones and the
+// Heart, and two islands gone. He walks after you, slashing close and cleaving the floor further
+// out; he unleashes the quadrant you're on (leave it, or anchor it); he tears half your hitpoints
+// out and flings them across the gaps; and every 20 s he throws a void entity onto a quadrant
+// you're not on.
+
+const QUADRANTS = CORNERS.map((c) => `quadrant_${c}`);
+const ISLANDS = CORNERS.map((c) => `island_${c}`);
+const SLASH_DAMAGE = 8;
+const CLEAVE_DAMAGE = 10;
+// Unleash's own hit, on top of the floor's as it goes (its drop.damage, a share of 50): about the
+// design's 18 in all
+const UNLEASH_DAMAGE = 11;
+const VOID_BOLT_DAMAGE = 5;
+const RIFT_BURST_DAMAGE = 10;
+// His walk with the Blade, tiles a second (the Archivist's 4)
+const UNBOUND_WALK = 3;
+// Phase 3's tempo
+const UNBOUND_TEMPO = 0.85;
+
+// Shadow Slash: the Blade drawn back (held on its first frame till it's due, strikeAt), a wedge
+// 100 degrees across, 3.2 out from his middle. From 2 tiles out, 1.55 to be clear (0.39 s) against
+// 0.8. It leaves three void cracks across the wedge, 2 a half second to whoever stands in one, 4 s.
+const SHADOW_SLASH: BossAttackDef = {
+    name: "Shadow Slash",
+    kind: "swing",
+    damage: SLASH_DAMAGE,
+    windup: 0.8,
+    cooldown: 1.5,
+    range: 4.5,
+    weight: 4,
+    phases: [3],
+    seq: OCELLUS_SEQS.slash,
+    strikeAt: 0.4,
+    radius: 3.2,
+    cone: (100 * Math.PI) / 180,
+    coneAlpha: 1,
+    impactSpotAnim: OCELLUS_SPOTS.shadowSlashSmall,
+    scars: {
+        count: 3,
+        distance: 2.2,
+        radius: 0.7,
+        seconds: 4,
+        interval: 0.5,
+        damage: 2,
+        spotAnim: OCELLUS_SPOTS.slashCracks,
+    },
+    impact: { shake: 0.2 },
+};
+
+// Cleave: the Blade raised high, and its lightning out along the floor, a strip 2 wide and 9 long.
+// From its middle, 1.35 to be off it (0.34 s) against 1.0. It shatters the stepping stones it
+// crosses (back 8 s later, STONES_BACK). Missed, his guard's down 2 s.
+const CLEAVE: BossAttackDef = {
+    name: "Cleave",
+    kind: "swing",
+    damage: CLEAVE_DAMAGE,
+    windup: 1,
+    cooldown: 4,
+    range: 9,
+    weight: 2.5,
+    phases: [3],
+    seq: OCELLUS_SEQS.superiorSlash,
+    strikeAt: 0.5,
+    line: { width: 2, length: 9 },
+    shatters: "stones",
+    opens: EXPENDED,
+    impact: {
+        trail: { spotAnim: OCELLUS_SPOTS.cleaveLightning, fit: 1.2 },
+        shake: 0.3,
+    },
+    message: "Off his Cleave's line! Missed, his guard's down.",
+};
+
+// A void bolt: his Blade's magic, fast and straight along where you stood as he began, the line
+// shown; something to step for when he can't reach (phases 3 and 4's filler). A sidestep of 0.8,
+// 0.2 s, against 0.8.
+const VOID_BOLT: BossAttackDef = {
+    name: "Void Bolt",
+    kind: "projectile",
+    damage: VOID_BOLT_DAMAGE,
+    windup: 0.8,
+    cooldown: 1.5,
+    range: 999,
+    minRange: 4,
+    weight: 2,
+    phases: [3],
+    seq: OCELLUS_SEQS.unboundProjectile,
+    windupSpotAnim: OCELLUS_SPOTS.magicCast,
+    spotAnim: OCELLUS_SPOTS.magicBolt,
+    impactSpotAnim: OCELLUS_SPOTS.magicImpact,
+    speed: 16,
+    radius: 0.45,
+    wave: { reach: 30 },
+};
+
+// Unleash: he rises, and the quadrant you're on glows end to end and shakes for 3 s, then falls
+// for the rest of the fight (with any stones it leaves cut off). At most 6 tiles to a stone, the
+// Heart or its gate: 1.5 s. An anchor thrown on it meanwhile (or standing there as it began)
+// holds it: it cracks and stays. Twice a phase at most, never while only two stand. Slow to come
+// down after: his guard's down 2 s.
+const UNLEASH: BossAttackDef = {
+    name: "Unleash",
+    kind: "ground",
+    damage: UNLEASH_DAMAGE,
+    windup: 3,
+    cooldown: 16,
+    range: 999,
+    weight: 1.5,
+    phases: [3],
+    whileHp: { below: 0.42 },
+    seq: OCELLUS_SEQS.unleashIn,
+    windupSpotAnim: OCELLUS_SPOTS.unleash,
+    ground: { spots: [], radius: 0 },
+    unleash: {
+        groups: QUADRANTS,
+        keep: 2,
+        most: 2,
+        spotAnims: OCELLUS_SPOTS.unleashArena,
+        outSeq: OCELLUS_SEQS.unleashOut,
+        anchoredMessage: "The Anchor holds the quadrant!",
+    },
+    opens: EXPENDED,
+    shout: "Nothing will remain!",
+    message: "He's unleashing the quadrant you're on: leave it, or anchor it!",
+    impact: { shake: 0.6 },
+};
+
+// Soul Siphon: his hand out, and half your hitpoints torn out as a fragment, flung to the floor
+// farthest from you (often across a gap, or onto an island through its gate). It drifts back to
+// him at a tile a second: fetch it for your hitpoints back; reaching him, he heals ten times what
+// it held. It can't be dodged, and never takes the last hitpoint.
+const SOUL_SIPHON: BossAttackDef = {
+    name: "Soul Siphon",
+    kind: "mark",
+    damage: 0,
+    windup: 1,
+    cooldown: 16,
+    range: 999,
+    weight: 1.5,
+    phases: [3, 4],
+    seq: OCELLUS_SEQS.soulStart,
+    siphon: {
+        share: 0.5,
+        groups: [...QUADRANTS, ...ISLANDS, "stones", "seams", "heart"],
+        flight: 1,
+        drift: 1,
+        heal: 10,
+        reach: 0.8,
+        spotAnim: OCELLUS_SPOTS.soulIdle,
+        flightSpotAnim: OCELLUS_SPOTS.soulSpawn,
+        pickupSpotAnim: OCELLUS_SPOTS.soulRegain,
+        bossSpotAnim: OCELLUS_SPOTS.soulToHim,
+        message: "Your soul's torn out! Fetch it back before it drifts to him.",
+    },
+    shout: "Your soul is mine to read.",
+};
+
+// The void entities, one every 20 s, thrown onto a quadrant you're not on: a Rift that bursts 3
+// tiles round 8 s after it lands (shoot it down first), and a Siphon whose beam heals him (stand
+// across it to take it yourself, or shoot it)
+const VOID_ENTITY = {
+    kind: "summon" as const,
+    damage: 0,
+    windup: 0.8,
+    cooldown: 20,
+    range: 999,
+    weight: 3,
+    phases: [3],
+    seq: OCELLUS_SEQS.unboundProjectile,
+    castSpotAnim: OCELLUS_SPOTS.voidDrop,
+    spaced: { group: "void", seconds: 20 },
+};
+const VOID_RIFT: BossAttackDef = {
+    ...VOID_ENTITY,
+    name: "Void Rift",
+    summon: {
+        enemyId: "ocellus_void_rift",
+        count: 1,
+        thrown: { seconds: 1, onGroups: QUADRANTS },
+    },
+    message: "A Void Rift: shoot it down before it bursts!",
+};
+const VOID_SIPHON: BossAttackDef = {
+    ...VOID_ENTITY,
+    name: "Void Siphon",
+    summon: {
+        enemyId: "ocellus_void_siphon",
+        count: 1,
+        thrown: { seconds: 1, onGroups: QUADRANTS },
+    },
+    message: "A Void Siphon heals him: stand in its beam, or shoot it!",
+};
+
+// ---- Phase 4: Ascension (the design's 7.4) ----
+//
+// "Run." Everything but the Heart and the rings round it falls from the rim in, and he rises
+// over the Heart, out of reach but for a quarter of every hit. Every 12 s the void takes the outer
+// ring of what's left; your Anchor thrown near the point under him drags him down (4 s, guard
+// down) and the ring last taken comes back. When the Heart goes, he's ascended. Meanwhile his
+// chains crash on your tile, and the Blade's beam runs from under him through you.
+
+const CHAIN_DAMAGE = 6;
+const BEAM_DAMAGE = 12;
+
+// Void Chains: a chain circles over your tile and crashes, six times, 1.2 s apart, 0.7 round the
+// tile's middle. A step of a tile (1.05 from its middle, 0.26 s) against 1.2. Each crash cracks
+// its tile, and a cracked one falls.
+const VOID_CHAINS: BossAttackDef = {
+    name: "Void Chains",
+    kind: "ground",
+    damage: CHAIN_DAMAGE,
+    windup: 1.2,
+    cooldown: 6,
+    range: 999,
+    weight: 3,
+    phases: [4],
+    seq: OCELLUS_SEQS.unboundIdleHigh,
+    chain: { times: 5, windup: 1.2 },
+    impactSpotAnim: OCELLUS_SPOTS.chainCrash,
+    ground: {
+        spots: [{ shape: "tile" }],
+        radius: 0.7,
+        spotAnim: OCELLUS_SPOTS.chainMark,
+        rends: true,
+    },
+    message: "His chains crash on your tile: a step each time!",
+};
+
+// The Beam: he points the Blade down at you, and a strip 1.6 wide runs from under him through
+// you to the edge. 1.15 to be off it (0.29 s) against 1.2.
+const THE_BEAM: BossAttackDef = {
+    name: "The Beam",
+    kind: "swing",
+    damage: BEAM_DAMAGE,
+    windup: 1.2,
+    cooldown: 3,
+    range: 999,
+    weight: 2,
+    phases: [4],
+    seq: OCELLUS_SEQS.unboundProjectile,
+    windupSpotAnim: OCELLUS_SPOTS.magicCast,
+    line: { width: 1.6, length: 16 },
+    impact: {
+        trail: { spotAnim: OCELLUS_SPOTS.magicImpact, fit: 0.8 },
+        shake: 0.3,
+    },
+    message: "Off the Blade's beam!",
+};
+
 const ATTACKS: BossAttackDef[] = [
     EARTH,
     WATER,
@@ -521,6 +781,15 @@ const ATTACKS: BossAttackDef[] = [
     THE_HAND,
     RIFT_VOLLEY,
     DISCHARGE,
+    SHADOW_SLASH,
+    CLEAVE,
+    VOID_BOLT,
+    UNLEASH,
+    SOUL_SIPHON,
+    VOID_RIFT,
+    VOID_SIPHON,
+    VOID_CHAINS,
+    THE_BEAM,
 ];
 
 // The Anchor (MapDef.fight.ability): the Guthixian anchor thrown down where you stand, every 10 s,
@@ -576,6 +845,7 @@ const KEEPER_SEQS = [
     OCELLUS_SEQS.death,
 ];
 const REACHING_SEQS = [
+    OCELLUS_SEQS.reachToUnbound,
     OCELLUS_SEQS.reachingIdle,
     OCELLUS_SEQS.reachingTransform,
     OCELLUS_SEQS.projectile,
@@ -584,6 +854,24 @@ const REACHING_SEQS = [
     OCELLUS_SEQS.expend,
     OCELLUS_SEQS.death,
 ];
+const UNBOUND_SEQS = [
+    OCELLUS_SEQS.unboundIdle,
+    OCELLUS_SEQS.unboundIdleHigh,
+    OCELLUS_SEQS.unboundWalk,
+    OCELLUS_SEQS.unboundTransform,
+    OCELLUS_SEQS.slash,
+    OCELLUS_SEQS.superiorSlash,
+    OCELLUS_SEQS.unboundProjectile,
+    OCELLUS_SEQS.soulStart,
+    OCELLUS_SEQS.unleashIn,
+    OCELLUS_SEQS.unleashOut,
+    OCELLUS_SEQS.death,
+];
+
+// The floor's rings in phase 4 (BossPhasesDef rings): the disc 5.5 out from the Heart's middle,
+// then a ring a tile wide at a time, every 12 s, and last the Heart. Nothing done, it's gone in
+// 48 s.
+const RING_RADII = [5.5, 4.5, 3.5, 0];
 
 // An island stayed on 6 s starts to go, its shelves shedding debris, and goes 3 s later (the
 // design's 8): the gates are a way across, not somewhere to hide
@@ -606,9 +894,10 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
         deathSeq: OCELLUS_SEQS.death,
         hp: OCELLUS_HITPOINTS,
         damage: 0,
-        looks: [OCELLUS_NPCS.keeper, OCELLUS_NPCS.reaching],
-        lookSeqs: [KEEPER_SEQS, REACHING_SEQS],
-        // He keeps to the Heart and the rim, by his steps (phase 3's chase is to come)
+        looks: [OCELLUS_NPCS.keeper, OCELLUS_NPCS.reaching, OCELLUS_NPCS.unbound],
+        lookSeqs: [KEEPER_SEQS, REACHING_SEQS, UNBOUND_SEQS],
+        // He keeps to the Heart and the rim, by his steps, till he takes up the Blade (phase 3's
+        // walk)
         speed: 0,
         radius: 1.5,
         xp: 0,
@@ -620,7 +909,11 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
             attackInterval: 1.2,
             attacks: ATTACKS,
             enrage: { message: "" },
-            fallSeconds: 2,
+            // His death plays out (14872), the Blade falling into the Heart, and the floor comes
+            // back from the Heart out: the Archive kept
+            fallSeconds: 6,
+            fallRebuild: 4.5,
+            fallSpotAnims: [OCELLUS_SPOTS.death, OCELLUS_SPOTS.swordDrop],
             // Never leashed (his spells reach the whole platform): its jump is his step back to
             // the Heart for a charge (toMiddle), out and in
             leash: {
@@ -700,21 +993,67 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                         ],
                         devours: ISLANDS_DEVOURED,
                     },
-                    // Phase 1's kit till theirs are built (the design's 13, steps 7 and 8), the
-                    // gates still open
+                    // The Sundering: the root arm grows, he takes up the Blade, and its first
+                    // swing drops the seams (they shake from 1.6 s and fall as he changes); two
+                    // islands go with them. He walks after you from now.
                     {
                         until: 0.14,
                         status: "Unbound",
-                        tempo: 0.85,
+                        tempo: UNBOUND_TEMPO,
+                        walk: UNBOUND_WALK,
                         look: {
-                            variant: 0,
-                            idleSeq: OCELLUS_SEQS.keeperIdle,
-                            walkSeq: OCELLUS_SEQS.keeperWalk,
+                            variant: 2,
+                            idleSeq: OCELLUS_SEQS.unboundIdle,
+                            walkSeq: OCELLUS_SEQS.unboundWalk,
+                        },
+                        threshold: {
+                            seconds: 7.4,
+                            seq: OCELLUS_SEQS.reachToUnbound,
+                            form: 4.6,
+                            formSeq: OCELLUS_SEQS.unboundTransform,
+                            shout: "At last, it answers me!",
+                            spotAnim: OCELLUS_SPOTS.armGlow,
+                            impact: { shake: 0.5 },
+                            floor: [{ kind: "drop", group: "seams", forever: true, delay: 1.6 }],
+                            devour: { count: 2, delay: 1.6 },
                         },
                         gates: true,
                         devours: ISLANDS_DEVOURED,
                     },
-                    { status: "Ascension", tempo: 0.8 },
+                    // Obliteration: "Run." All but the Heart's disc falls from the rim in, and he
+                    // rises over it; the void's rings from then
+                    {
+                        status: "Ascension",
+                        tempo: 0.8,
+                        walk: 0,
+                        look: { variant: 2, idleSeq: OCELLUS_SEQS.unboundIdleHigh },
+                        threshold: {
+                            seconds: 4.5,
+                            seq: OCELLUS_SEQS.unleashIn,
+                            shout: "Run.",
+                            spotAnim: OCELLUS_SPOTS.unleash,
+                            impact: { shake: 0.7 },
+                        },
+                        rings: {
+                            radii: RING_RADII,
+                            every: 12,
+                            warn: 3,
+                            obliterate: 4,
+                            keepLost: QUADRANTS,
+                            cause: "ascension",
+                            spotAnim: OCELLUS_SPOTS.debrisFalling,
+                            message: "The Heart's going! Drag him down!",
+                        },
+                        lift: {
+                            height: 2.5,
+                            share: 0.25,
+                            reach: 5,
+                            seconds: 4,
+                            message: "Dragged down! The void gives back a ring.",
+                            shout: "No!",
+                            spotAnim: OCELLUS_SPOTS.entangle,
+                        },
+                    },
                 ],
                 threshold: {
                     seconds: 2.4,
@@ -734,8 +1073,11 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
         id: OCELLUS_BLADE_ID,
         name: "The Blade",
         npcId: OCELLUS_NPCS.blade,
-        idleSeq: OCELLUS_SEQS.bladeIdle,
-        walkSeq: OCELLUS_SEQS.bladeIdle,
+        // Its npc's idle (14946) is the Blade's fall at his death: played, it lies on the floor.
+        // Unanimated, it stands, drawn as big as that animation makes it
+        idleSeq: -1,
+        walkSeq: -1,
+        scale: 2.3,
         attackSeq: -1,
         deathSeq: -1,
         hp: 1,
@@ -760,5 +1102,47 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
             message: "The Blade refuses him!",
             seq: OCELLUS_SEQS.expend,
         },
+    },
+    // The void entities (16678, 16679), thrown onto a quadrant: the Rift bursts 3 round in 8 s
+    // unless it's shot down; the Siphon's beam heals him unless it's stood across or shot down
+    {
+        id: "ocellus_void_rift",
+        name: "Void Rift",
+        npcId: OCELLUS_NPCS.voidRift,
+        idleSeq: OCELLUS_SEQS.voidRiftIdle,
+        walkSeq: OCELLUS_SEQS.voidRiftIdle,
+        attackSeq: -1,
+        deathSeq: -1,
+        hp: 60,
+        damage: 0,
+        speed: 0,
+        radius: 0.6,
+        xp: 0,
+        knockbackResist: 1,
+        stationary: true,
+        healthBar: true,
+        sounds: { attack: -1, hit: -1, death: -1 },
+        spawnSpotAnim: OCELLUS_SPOTS.voidImpact,
+        bursts: { shootable: true, fuse: 9, damage: RIFT_BURST_DAMAGE, radius: 3 },
+    },
+    {
+        id: "ocellus_void_siphon",
+        name: "Void Siphon",
+        npcId: OCELLUS_NPCS.voidSiphon,
+        idleSeq: OCELLUS_SEQS.voidSiphonIdle,
+        walkSeq: OCELLUS_SEQS.voidSiphonIdle,
+        attackSeq: -1,
+        deathSeq: -1,
+        hp: 80,
+        damage: 0,
+        speed: 0,
+        radius: 0.6,
+        xp: 0,
+        knockbackResist: 1,
+        stationary: true,
+        healthBar: true,
+        sounds: { attack: -1, hit: -1, death: -1 },
+        spawnSpotAnim: OCELLUS_SPOTS.voidImpact,
+        siphons: { heal: 20, width: 1.2, playerHeal: 1, spotAnim: OCELLUS_SPOTS.voidHeal },
     },
 ];

@@ -74,11 +74,30 @@ export const OCELLUS_SEQS = {
     transformation: 14814,
     reachingTransform: 14837,
     reachingIdle: 14839,
+    // Phase 3's and 4's, on the Blade in his root arm (16677): the reach becoming it (14878 on the
+    // reaching form, 14881 on the new one), idle, idle high (lifted), walk, the slash and the
+    // superior slash (Cleave), the basic projectile's start (the Beam, a void bolt), the soul
+    // fragment's start and end, unleash in, loop and out, and his death
     unboundIdle: 14840,
     unboundIdleHigh: 14841,
     unboundWalk: 14849,
+    reachToUnbound: 14878,
+    unboundTransform: 14881,
+    slash: 14846,
+    superiorSlash: 14848,
+    unboundProjectile: 14850,
+    soulStart: 14855,
+    soulEnd: 14856,
+    unleashIn: 14857,
+    unleashLoop: 14858,
+    unleashOut: 14861,
     death: 14872,
-    bladeIdle: 14946,
+    // The Blade's death animation (FX_OCELLUS_DEATH_SWORD): it falls over and lies there, so it
+    // isn't the Blade's stood idle
+    bladeFall: 14946,
+    // The void entities' own idles (Rift, Siphon)
+    voidRiftIdle: 14895,
+    voidSiphonIdle: 14899,
 };
 
 // His spot animations (SpotanimID, VFX_OCELLUS_*): phase 1's orange attack (FIRE_ATTACK01, the
@@ -120,6 +139,34 @@ export const OCELLUS_SPOTS = {
     shadowSlash: 4335,
     shadowSlashSmall: 4337,
     debris: 4346,
+    // Phases 3 and 4: the root arm growing (P2_TO_P3_ARM, its glow), the slash's void cracks
+    // (SHADOW_SLASH_DEGEN) and the superior slash's lightning (Cleave), his magic (the Beam: its
+    // cast, bolt and impact), the soul fragment (spawn, idle, back into you, into him), unleash's
+    // glow on a quadrant (one a quarter turn, UNLEASH_ARENA _90 _180 _270) and on him, the
+    // void chain's telegraph and crash, the void entities' drop (QUADRANT_BOMB), the voidflare's
+    // heal (his siphon's beam), falling debris, and his death (the Blade's drop into the Heart)
+    arm: 4282,
+    armGlow: 4283,
+    slashCracks: 4323,
+    cleaveLightning: 4338,
+    magicImpact: 4293,
+    magicCast: 4294,
+    magicBolt: 4297,
+    soulSpawn: 4311,
+    soulIdle: 4310,
+    soulRegain: 4314,
+    soulToHim: 4315,
+    unleashArena: [4317, 4318, 4319, 4320],
+    unleash: 4321,
+    chainCrash: 4339,
+    chainMark: 4340,
+    voidDrop: 4301,
+    voidImpact: 4300,
+    voidHeal: 4303,
+    debrisFalling: 4347,
+    death: 4274,
+    deathCrack: 4276,
+    swordDrop: 4280,
 };
 
 // The Guthixian anchor from the real room's hall (TFA_ARTEFACT_ANCHOR), the fight's button

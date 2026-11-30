@@ -311,7 +311,8 @@ describe("Ocellus, phase 1", () => {
     test("earth cracks the tile it lands on: it falls 3 s later, and is back 10 s after", () => {
         const sim = createSim();
         const boss = startFight(sim);
-        const spot = from(6, -Math.PI / 2);
+        // A quadrant's tile (a seam's stepping stone is back sooner)
+        const spot = from(6, -Math.PI * 0.7);
         place(sim, spot.x, spot.y);
         use(sim, boss, "Earth");
         run(sim, 0.95, 1, 0);
@@ -1105,7 +1106,8 @@ describe("Ocellus, phase 2", () => {
         expect(blade(sim)).toBeUndefined();
         expect(sim.hands).toHaveLength(0);
         expect(sim.portals.filter((p) => p.kind === "gate")).toHaveLength(4);
-        expect(boss.variant).toBe(0);
+        // In the Blade in his root arm from partway through the threshold
+        expect(boss.variant).toBe(2);
     });
 });
 
@@ -1118,3 +1120,506 @@ function hidehands(sim: Sim, away = true): void {
         sim.hands = [];
     }
 }
+
+// ---- Phases 3 and 4 ----
+
+// Through the earlier phases to this one's threshold and through it, quiet after
+function toLatePhase(sim: Sim, boss: Enemy, phase: number): void {
+    for (let p = boss.bossState!.phase!.index + 2; p <= phase; p++) {
+        toPhase(sim, boss, p);
+    }
+    sim.hands = [];
+    sim.anchors = [];
+    sim.fragments = [];
+    sim.enemies.filter((e) => e !== boss).forEach((e) => (e.dead = true));
+}
+
+const QUADRANT = (sim: Sim, corner: string) => sim.floor!.layout.groups.get(`quadrant_${corner}`)!;
+const goneFor = (sim: Sim, tiles: number[]) =>
+    tiles.every((i) => sim.floor!.layout.type[i] === TYPE_PILLAR || sim.floor!.isGone(i, sim.tick));
+const noneGone = (sim: Sim, tiles: number[]) =>
+    tiles.every((i) => !sim.floor!.isGone(i, sim.tick) && sim.floor!.dropWarnAt[i] === -1);
+
+describe("Ocellus, phase 3", () => {
+    test("the Sundering: the seams fall for good, the stones stay, two islands go; he walks", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        const floor = sim.floor!;
+        const seams = floor.layout.groups.get("seams")!;
+        const stones = floor.layout.groups.get("stones")!;
+        expect(goneFor(sim, seams)).toBe(true);
+        expect(noneGone(sim, stones)).toBe(true);
+        const islands = ["ne", "nw", "se", "sw"].map((c) => floor.layout.groups.get(`island_${c}`)!);
+        expect(islands.filter((tiles) => goneFor(sim, tiles))).toHaveLength(2);
+        run(sim, 15);
+        expect(goneFor(sim, seams)).toBe(true);
+        expect(islands.filter((tiles) => goneFor(sim, tiles))).toHaveLength(2);
+        expect(boss.variant).toBe(2);
+        expect(boss.speed * TICKS_PER_SECOND).toBeCloseTo(3, 5);
+        // Every quadrant's still joined to the Heart, by its corner and the stones
+        const heart = floor.layout.groups.get("heart")!;
+        const gates = sim.portals.filter((p) => p.kind === "gate" && sim.portalUsable(p));
+        const kept = gates.flatMap((p) => floor.layout.groups.get(p.island!)!);
+        expect(floor.cutOff([], [...heart, ...kept])).toEqual([]);
+    });
+
+    test("only phase 3's attacks, and phase 4's only in phase 4", () => {
+        const names = (phase: number) =>
+            ocellus()
+                .boss!.attacks.filter((a) => a.weight > 0 && a.phases?.includes(phase))
+                .map((a) => a.name)
+                .sort();
+        expect(names(3)).toEqual(
+            [
+                "Cleave",
+                "Shadow Slash",
+                "Soul Siphon",
+                "Unleash",
+                "Void Bolt",
+                "Void Rift",
+                "Void Siphon",
+            ].sort(),
+        );
+        expect(names(4)).toEqual(["Soul Siphon", "The Beam", "Void Chains"]);
+        expect(names(1)).not.toContain("Cleave");
+    });
+
+    test("Shadow Slash: a 100 degree wedge 3.2 out; a reaction and a step back clear it", () => {
+        const slash = attackNamed("Shadow Slash");
+        // From 2 tiles out to 3.2 + 0.35 at 4 tiles a second, after a reaction
+        expect(slash.windup - (slash.radius! + 0.35 - 2) / 4).toBeGreaterThanOrEqual(REACT);
+        for (const [react, hit] of [
+            [Infinity, true],
+            [REACT, false],
+        ] as const) {
+            const sim = createSim();
+            const boss = startFight(sim);
+            toLatePhase(sim, boss, 3);
+            boss.speed = 0;
+            const at = from(5, Math.PI / 4);
+            boss.x = boss.prevX = at.x;
+            boss.y = boss.prevY = at.y;
+            const spot = from(7, Math.PI / 4);
+            place(sim, spot.x, spot.y);
+            use(sim, boss, "Shadow Slash");
+            const stood = react === Infinity ? slash.windup + 0.1 : react;
+            let got = hitBy(sim, stood);
+            const out = Math.SQRT1_2;
+            got =
+                hitBy(sim, slash.windup + 0.1 - Math.min(stood, slash.windup + 0.1), out, out) ||
+                got;
+            expect([react, got]).toEqual([react, hit]);
+        }
+    });
+
+    test("Shadow Slash leaves void cracks across its wedge that hurt for 4 s", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        place(sim, boss.x + 6, boss.y);
+        use(sim, boss, "Shadow Slash");
+        run(sim, 0.9);
+        const cracks = sim.hazards.filter((h) => h.lingerEnd > sim.tick);
+        expect(cracks).toHaveLength(3);
+        const crack = cracks[1];
+        place(sim, crack.x, crack.y);
+        expect(hitBy(sim, 1)).toBe(true);
+        run(sim, 3.5);
+        place(sim, crack.x, crack.y);
+        expect(hitBy(sim, 1)).toBe(false);
+    });
+
+    test("Cleave: off its strip in time; it shatters the stones it crosses, back 8 s later", () => {
+        const cleave = attackNamed("Cleave");
+        expect(cleave.windup - (cleave.line!.width / 2 + 0.35) / 4).toBeGreaterThanOrEqual(REACT);
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        // Him on the Heart, the strip down the south seam over both its stones
+        boss.x = boss.prevX = M.x;
+        boss.y = boss.prevY = M.y;
+        place(sim, M.x + 0.3, M.y - 4);
+        use(sim, boss, "Cleave");
+        run(sim, REACT);
+        expect(hitBy(sim, cleave.windup, 1, 0)).toBe(false);
+        // Its inner stone, which the strip runs over
+        const stones = sim.floor!.layout.groups
+            .get("stones_s")!
+            .filter((i) => M.y - sim.floor!.tileOf(i).y < 8);
+        run(sim, 0.1);
+        expect(goneFor(sim, stones)).toBe(true);
+        // Missed: his guard's down
+        expect(sim.isExposed(boss)).toBe(true);
+        run(sim, 7.5);
+        expect(goneFor(sim, stones)).toBe(true);
+        run(sim, 2);
+        expect(noneGone(sim, stones)).toBe(true);
+    });
+
+    test("Unleash takes the quadrant you're on, for good; a reaction and a walk to the Heart clear it", () => {
+        const unleash = attackNamed("Unleash");
+        // At most 6 tiles to the Heart, a stone or a gate
+        expect(unleash.windup - 6 / 4).toBeGreaterThanOrEqual(REACT);
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        const spot = from(7, Math.PI / 4);
+        place(sim, spot.x, spot.y);
+        use(sim, boss, "Unleash");
+        const ne = QUADRANT(sim, "ne");
+        expect(ne.every((i) => sim.floor!.dropWarnAt[i] !== -1)).toBe(true);
+        run(sim, REACT);
+        // Back to the Heart's corner
+        const before = sim.player.hp;
+        const way = { x: M.x - spot.x, y: M.y - spot.y };
+        const length = Math.hypot(way.x, way.y);
+        run(sim, unleash.windup - REACT + 0.2, way.x / length, way.y / length);
+        expect(sim.player.hp).toBe(before);
+        expect(goneFor(sim, ne)).toBe(true);
+        run(sim, 20);
+        expect(goneFor(sim, ne)).toBe(true);
+        expect(sim.unleashesLanded).toBe(1);
+    });
+
+    test("Unleash: standing on it, you're hit and put on the nearest floor", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        const spot = from(7, (3 * Math.PI) / 4);
+        place(sim, spot.x, spot.y);
+        use(sim, boss, "Unleash");
+        expect(hitBy(sim, 3.3)).toBe(true);
+        const tile = sim.floor!.index(Math.floor(sim.player.x), Math.floor(sim.player.y));
+        expect(sim.floor!.isGone(tile, sim.tick)).toBe(false);
+    });
+
+    test("Unleash: an anchor on the quadrant holds it, cracked", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        const spot = from(9, -Math.PI / 4);
+        place(sim, spot.x, spot.y);
+        use(sim, boss, "Unleash");
+        run(sim, 1);
+        sim.useAbility();
+        run(sim, 2.5);
+        const se = QUADRANT(sim, "se");
+        expect(noneGone(sim, se)).toBe(true);
+        expect(se.every((i) => sim.floor!.cracked[i] === 1)).toBe(true);
+        expect(sim.unleashesHeld).toBe(1);
+    });
+
+    test("Unleash takes two at most, never while only two stand", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        const unleash = attackNamed("Unleash");
+        for (const angle of [Math.PI / 4, (3 * Math.PI) / 4]) {
+            const spot = from(8, angle);
+            place(sim, spot.x, spot.y);
+            expect(sim["attackOpen"](boss, unleash)).toBe(true);
+            use(sim, boss, "Unleash");
+            run(sim, 0.3, Math.cos(angle + Math.PI), Math.sin(angle + Math.PI));
+            run(sim, 3, Math.cos(angle + Math.PI), Math.sin(angle + Math.PI));
+            quiet(sim, boss);
+        }
+        expect(sim.unleashesLanded).toBe(2);
+        expect(sim["attackOpen"](boss, unleash)).toBe(false);
+        // The north stones, between two quadrants that are gone, went with them
+        expect(goneFor(sim, sim.floor!.layout.groups.get("stones_n")!)).toBe(true);
+        // and what's left is still joined to the Heart
+        const floor = sim.floor!;
+        const heart = floor.layout.groups.get("heart")!;
+        const islands = ["ne", "nw", "se", "sw"].flatMap((c) => floor.layout.groups.get(`island_${c}`)!);
+        expect(floor.cutOff([], [...heart, ...islands])).toEqual([]);
+    });
+
+    test("Soul Siphon: half your hitpoints into a fragment, flung far; fetched, it's yours again", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        const spot = from(8, -Math.PI / 4);
+        place(sim, spot.x, spot.y);
+        const hp = sim.player.hp;
+        use(sim, boss, "Soul Siphon");
+        run(sim, 1.05);
+        expect(sim.player.hp).toBe(hp - Math.floor(hp / 2));
+        expect(sim.fragments).toHaveLength(1);
+        const fragment = sim.fragments[0];
+        expect(Math.hypot(fragment.x - sim.player.x, fragment.y - sim.player.y)).toBeGreaterThan(12);
+        run(sim, 1.1);
+        place(sim, fragment.x, fragment.y);
+        run(sim, 0.05);
+        expect(sim.fragments).toHaveLength(0);
+        expect(sim.player.hp).toBe(hp);
+        expect(sim.fragmentsCaught).toBe(1);
+    });
+
+    test("Soul Siphon: left, the fragment drifts to him and heals him ten times what it held", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        const at = from(5, Math.PI / 4);
+        boss.x = boss.prevX = at.x;
+        boss.y = boss.prevY = at.y;
+        boss.hp -= 2000;
+        const bossHp = boss.hp;
+        // Beyond him, out of its way back
+        const spot = from(9, Math.PI / 4);
+        place(sim, spot.x, spot.y);
+        sim.player.hp = 1;
+        use(sim, boss, "Soul Siphon");
+        run(sim, 1.05);
+        // Never the last hitpoint
+        expect(sim.fragments).toHaveLength(0);
+        expect(sim.player.hp).toBe(1);
+        sim.player.hp = 20;
+        use(sim, boss, "Soul Siphon");
+        run(sim, 1.05);
+        const held = sim.fragments[0].hp;
+        expect(held).toBe(10);
+        run(sim, 40);
+        expect(sim.fragmentsLost).toBe(1);
+        expect(boss.hp).toBe(bossHp + held * 10);
+    });
+
+    test("a Void Rift lands on a quadrant you're not on and bursts 8 s later, unless shot down", () => {
+        for (const shot of [false, true]) {
+            const sim = createSim();
+            const boss = startFight(sim);
+            toLatePhase(sim, boss, 3);
+            boss.speed = 0;
+            const spot = from(8, -Math.PI / 4);
+            place(sim, spot.x, spot.y);
+            use(sim, boss, "Void Rift");
+            run(sim, 0.9);
+            const rift = sim.enemies.find((e) => e.def.id === "ocellus_void_rift" && !e.dead)!;
+            expect(rift).toBeDefined();
+            run(sim, 1);
+            const se = new Set(QUADRANT(sim, "se"));
+            expect(se.has(sim.floor!.index(Math.floor(rift.x), Math.floor(rift.y)))).toBe(false);
+            // Stood by it as it bursts
+            place(sim, rift.x + 1.5, rift.y);
+            if (shot) {
+                sim.damageEnemy(rift, 200, 0, rift.x, rift.y, 0);
+            }
+            expect(hitBy(sim, 8)).toBe(!shot);
+        }
+    });
+
+    test("a Void Siphon heals him unless you stand across its beam", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        boss.hp -= 2000;
+        const spot = from(8, -Math.PI / 4);
+        place(sim, spot.x, spot.y);
+        use(sim, boss, "Void Siphon");
+        run(sim, 2);
+        const siphon = sim.enemies.find((e) => e.def.id === "ocellus_void_siphon" && !e.dead)!;
+        const before = boss.hp;
+        run(sim, 3);
+        expect(boss.hp).toBeGreaterThan(before);
+        // Across its beam, halfway along
+        place(sim, (siphon.x + boss.x) / 2, (siphon.y + boss.y) / 2);
+        sim.player.hp = 10;
+        const healed = boss.hp;
+        run(sim, 3);
+        expect(boss.hp).toBe(healed);
+        expect(sim.player.hp).toBeGreaterThan(10);
+    });
+});
+
+describe("Ocellus, phase 4", () => {
+    const rings = () => ocellus().boss!.phases!.phases[3].rings!;
+    const away = (sim: Sim, i: number) => {
+        const tile = sim.floor!.tileOf(i);
+        return Math.hypot(tile.x + 0.5 - M.x, tile.y + 0.5 - M.y);
+    };
+
+    test("Obliteration: all but the disc falls for good, the seams in it come back; he rises", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 4);
+        // The last of it falls a moment after his threshold
+        run(sim, 1);
+        quiet(sim, boss);
+        const floor = sim.floor!;
+        const disc = rings().radii[0];
+        let outside = 0;
+        for (let i = 0; i < floor.layout.mask.length; i++) {
+            if (!floor.layout.mask[i] || floor.layout.type[i] === TYPE_PILLAR) {
+                continue;
+            }
+            if (away(sim, i) > disc) {
+                outside++;
+                expect(floor.isGone(i, sim.tick)).toBe(true);
+            } else {
+                expect(floor.isGone(i, sim.tick)).toBe(false);
+            }
+        }
+        expect(outside).toBeGreaterThan(500);
+        expect(Math.hypot(boss.x - M.x, boss.y - M.y)).toBeLessThan(0.01);
+        expect(sim.isLifted(boss)).toBe(true);
+        expect(boss.speed).toBe(0);
+    });
+
+    test("a quadrant lost in phase 3 is lost from the disc too", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 3);
+        boss.speed = 0;
+        const spot = from(7, Math.PI / 4);
+        place(sim, spot.x, spot.y);
+        use(sim, boss, "Unleash");
+        run(sim, 3.2, -1, -1);
+        place(sim, M.x, M.y - 4);
+        toLatePhase(sim, boss, 4);
+        const ne = QUADRANT(sim, "ne").filter((i) => away(sim, i) <= rings().radii[0]);
+        expect(ne.length).toBeGreaterThan(0);
+        expect(goneFor(sim, ne)).toBe(true);
+    });
+
+    test("lifted, he takes a quarter of a hit; an anchor under him drags him down 4 s, open", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 4);
+        place(sim, M.x, M.y - 4);
+        const hp = boss.hp;
+        sim.damageEnemy(boss, 400, 0, boss.x, boss.y, 0);
+        const lifted = hp - boss.hp;
+        expect(lifted).toBeGreaterThan(0);
+        sim.useAbility();
+        expect(sim.isLifted(boss)).toBe(false);
+        expect(sim.isExposed(boss)).toBe(true);
+        expect(sim.dragDowns).toBe(1);
+        const down = boss.hp;
+        sim.damageEnemy(boss, 400, 0, boss.x, boss.y, 0);
+        // Grounded and open: four times a quarter, and twice that (give or take what's added
+        // to every hit)
+        const ratio = (down - boss.hp) / lifted;
+        expect(ratio).toBeGreaterThan(6);
+        expect(ratio).toBeLessThan(10);
+        run(sim, 4.1);
+        expect(sim.isLifted(boss)).toBe(true);
+    });
+
+    test("the void takes a ring every 12 s; a drag-down puts the last back; the Heart's last, and the run's lost", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 4);
+        quiet(sim, boss);
+        const def = rings();
+        place(sim, M.x + 0.3, M.y - 2.9);
+        const floor = sim.floor!;
+        const ring1 = [] as number[];
+        for (let i = 0; i < floor.layout.mask.length; i++) {
+            const d = away(sim, i);
+            if (floor.layout.mask[i] && d > def.radii[1] && d <= def.radii[0]) {
+                ring1.push(i);
+            }
+        }
+        const due = boss.bossState!.rings!.dueTick;
+        run(sim, (due - sim.tick) / TICKS_PER_SECOND - def.warn - 0.1);
+        quiet(sim, boss);
+        expect(noneGone(sim, ring1)).toBe(true);
+        run(sim, def.warn + 0.2);
+        expect(goneFor(sim, ring1)).toBe(true);
+        expect(sim.ringsTaken).toBe(1);
+        // Drag him down: it's back
+        sim.useAbility();
+        run(sim, 1);
+        expect(noneGone(sim, ring1)).toBe(true);
+        expect(sim.ringsBack).toBe(1);
+        // Nothing more done: the rings go, then the Heart, and he's ascended
+        for (let k = 0; k < 6 && !sim.runOver; k++) {
+            quiet(sim, boss);
+            run(sim, def.every);
+        }
+        expect(sim.runOver).toBe(true);
+        expect(sim.state).toBe("dead");
+        expect(sim.endCause).toBe("ascension");
+    });
+
+    test("Void Chains: on your tile, six times; a reaction and a step out of its tile clear each", () => {
+        const chains = attackNamed("Void Chains");
+        // From its tile's middle, 0.7 + 0.35 out, after a reaction
+        expect(chains.windup - (chains.ground!.radius + 0.35) / 4).toBeGreaterThanOrEqual(REACT);
+        expect(chains.chain!.times + 1).toBe(6);
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 4);
+        // Along the row south of the Heart, never back onto a tile a crash has cracked
+        place(sim, M.x - 4.4, M.y - 3);
+        use(sim, boss, "Void Chains");
+        boss.bossState!.chain = { attack: chains, left: chains.chain!.times };
+        const hp = sim.player.hp;
+        for (let k = 0; k < 4; k++) {
+            // Each link's begun a tick after the last lands
+            let mark = sim.hazards.find((h) => h.landTick > sim.tick);
+            while (!mark) {
+                run(sim, 0.02);
+                mark = sim.hazards.find((h) => h.landTick > sim.tick);
+            }
+            const since = (sim.tick - mark.startTick) / TICKS_PER_SECOND;
+            run(sim, REACT - since);
+            run(sim, 0.4, 1, 0);
+            run(sim, (mark.landTick - sim.tick) / TICKS_PER_SECOND);
+        }
+        expect(sim.player.hp).toBe(hp);
+    });
+
+    test("Void Chains: stood still, each crash lands, and its tile cracks", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 4);
+        place(sim, M.x + 0.5, M.y - 3.5);
+        use(sim, boss, "Void Chains");
+        expect(hitBy(sim, 1.3)).toBe(true);
+        const tile = sim.floor!.index(Math.floor(sim.player.x), Math.floor(sim.player.y));
+        expect(sim.floor!.cracked[tile]).toBe(1);
+    });
+
+    test("the Beam: from under him through you; a reaction and a sidestep clear it", () => {
+        const beam = attackNamed("The Beam");
+        expect(beam.windup - (beam.line!.width / 2 + 0.35) / 4).toBeGreaterThanOrEqual(REACT);
+        for (const [react, hit] of [
+            [Infinity, true],
+            [REACT, false],
+        ] as const) {
+            const sim = createSim();
+            const boss = startFight(sim);
+            toLatePhase(sim, boss, 4);
+            place(sim, M.x, M.y - 4);
+            use(sim, boss, "The Beam");
+            const stood = react === Infinity ? beam.windup + 0.1 : react;
+            let got = hitBy(sim, stood);
+            got = hitBy(sim, beam.windup + 0.1 - Math.min(stood, beam.windup + 0.1), 1, 0) || got;
+            expect([react, got]).toEqual([react, hit]);
+        }
+    });
+
+    test("his death: the floor comes back from the Heart out, and the run's won", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toLatePhase(sim, boss, 4);
+        sim.useAbility();
+        sim.damageEnemy(boss, 1e6, 0, boss.x, boss.y, 0);
+        expect(boss.dead).toBe(true);
+        run(sim, ocellus().boss!.fallSeconds! + 0.5);
+        expect(sim.state).toBe("victory");
+        const floor = sim.floor!;
+        const platform = floor.layout.groups.get("quadrant_ne")!;
+        expect(noneGone(sim, platform)).toBe(true);
+    });
+});
