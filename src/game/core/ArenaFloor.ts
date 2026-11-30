@@ -83,6 +83,13 @@ export class ArenaFloor {
     readonly layout: FloorLayout;
     // Times each tile's risen since the floor was last whole (a fragile tile falls after a few)
     readonly hits: Uint8Array;
+    // 1 where a tile's cracked: kept from falling by a hold, or weakened by a boss (rend). It
+    // falls on a fragile tile's shorter warning, and rent again it falls. Whole again once it's
+    // fallen and back.
+    readonly cracked: Uint8Array;
+    // Where the floor's held (hold): no tile whose middle is within radius of x, y (world tiles)
+    // falls before until (a tick); it cracks instead
+    holds: { x: number; y: number; radius: number; until: number }[] = [];
     // Which pattern each tile's rise to come is from (the patterns started, counted)
     private readonly by: Int32Array;
     private patterns = 0;
@@ -147,6 +154,7 @@ export class ArenaFloor {
         this.restoreTicks = this.ticks(RESTORE_SECONDS);
         this.layout = layoutFloor(def, this.sizeX, this.sizeY);
         this.hits = new Uint8Array(count);
+        this.cracked = new Uint8Array(count);
         this.by = new Int32Array(count).fill(NONE);
         this.script = def.script;
         this.loopSeconds = def.loopSeconds;
@@ -403,6 +411,9 @@ export class ArenaFloor {
         messages.push(...this.messages);
         this.messages = [];
         const rebuild = this.def.rebuild;
+        if (this.holds.length > 0) {
+            this.holds = this.holds.filter((hold) => hold.until > tick);
+        }
         for (let i = 0; i < this.riseAt.length; i++) {
             const tileX = this.x0 + (i % this.sizeX);
             const tileY = this.y0 + Math.floor(i / this.sizeX);
@@ -444,6 +455,7 @@ export class ArenaFloor {
                 this.restoredAt[i] = NONE;
                 this.cueAt[i] = NONE;
                 this.hits[i] = 0;
+                this.cracked[i] = 0;
                 this.rebuilt[i] = 0;
                 back.push(tileX, tileY);
             }
@@ -540,7 +552,7 @@ export class ArenaFloor {
             case "drop":
                 for (const i of this.group(action.group)) {
                     const tiles = slabTiles(this.layout, i);
-                    if (def.drop.islands || !this.wouldSplit(tiles)) {
+                    if (def.drop.islands || !this.splits(tiles)) {
                         this.drop(i % this.sizeX, Math.floor(i / this.sizeX), tick, tick);
                     }
                 }
@@ -571,7 +583,7 @@ export class ArenaFloor {
                 if (
                     i >= 0 &&
                     this.canFall(i) &&
-                    (def.drop.islands || !this.wouldSplit(slabTiles(this.layout, i)))
+                    (def.drop.islands || !this.splits(slabTiles(this.layout, i)))
                 ) {
                     this.drop(i % this.sizeX, Math.floor(i / this.sizeX), tick, tick);
                 }
@@ -839,7 +851,7 @@ export class ArenaFloor {
                         }
                     }
                     // Not if it'd leave part of the floor cut off from the rest
-                    if (!this.def.drop.islands && this.wouldSplit(row)) {
+                    if (!this.def.drop.islands && this.splits(row)) {
                         break;
                     }
                     this.rowsDropped++;
@@ -868,7 +880,7 @@ export class ArenaFloor {
                     const whole = slabTiles(this.layout, i);
                     if (
                         this.isWholeAround(x, y) &&
-                        (this.def.drop.islands || whole.length === 1 || !this.wouldSplit(whole))
+                        (this.def.drop.islands || whole.length === 1 || !this.splits(whole))
                     ) {
                         this.drop(x, y, tick, tick);
                     }
@@ -945,7 +957,7 @@ export class ArenaFloor {
             return;
         }
         const tiles = slabTiles(layout, i);
-        if (!this.def.drop.islands && this.wouldSplit(tiles)) {
+        if (!this.def.drop.islands && this.splits(tiles)) {
             return;
         }
         this.drop(i % this.sizeX, Math.floor(i / this.sizeX), tick + this.hurtTo + 1, tick);
@@ -976,6 +988,21 @@ export class ArenaFloor {
     // Whether taking these tiles away would leave the floor that's still there (floor, not gone
     // or going) in more than one piece, side by side, or leave none
     wouldSplit(tiles: number[]): boolean {
+        const { pieces, total } = this.pieces(tiles);
+        return total <= 0 || pieces > 1;
+    }
+
+    // Whether taking these tiles away would cut the floor that's still there into more pieces
+    // than it's in now, or leave none: a floor laid in pieces (the Archive's islands) is only
+    // kept from more of them. One in a piece, as most are, the same as wouldSplit.
+    private splits(tiles: number[]): boolean {
+        const after = this.pieces(tiles);
+        return after.total <= 0 || after.pieces > this.pieces([]).pieces;
+    }
+
+    // The pieces the floor that's still there would be in with these tiles taken away (4-way),
+    // and how many tiles of it there'd be
+    private pieces(tiles: number[]): { pieces: number; total: number } {
         const { sizeX, sizeY } = this;
         const count = sizeX * sizeY;
         const open = new Uint8Array(count);
@@ -996,32 +1023,34 @@ export class ArenaFloor {
                 total--;
             }
         }
-        if (total <= 0) {
-            return true;
-        }
-        const start = open.indexOf(1);
-        const queue = [start];
-        open[start] = 2;
-        let reached = 0;
-        while (queue.length > 0) {
-            const i = queue.pop()!;
-            reached++;
-            const x = i % sizeX;
-            const y = Math.floor(i / sizeX);
-            for (const [nx, ny] of [
-                [x + 1, y],
-                [x - 1, y],
-                [x, y + 1],
-                [x, y - 1],
-            ]) {
-                const n = nx + ny * sizeX;
-                if (nx >= 0 && ny >= 0 && nx < sizeX && ny < sizeY && open[n] === 1) {
-                    open[n] = 2;
-                    queue.push(n);
+        let pieces = 0;
+        const queue: number[] = [];
+        for (let start = 0; start < count; start++) {
+            if (open[start] !== 1) {
+                continue;
+            }
+            pieces++;
+            open[start] = 2;
+            queue.push(start);
+            while (queue.length > 0) {
+                const i = queue.pop()!;
+                const x = i % sizeX;
+                const y = Math.floor(i / sizeX);
+                for (const [nx, ny] of [
+                    [x + 1, y],
+                    [x - 1, y],
+                    [x, y + 1],
+                    [x, y - 1],
+                ]) {
+                    const n = nx + ny * sizeX;
+                    if (nx >= 0 && ny >= 0 && nx < sizeX && ny < sizeY && open[n] === 1) {
+                        open[n] = 2;
+                        queue.push(n);
+                    }
                 }
             }
         }
-        return reached < total;
+        return { pieces, total };
     }
 
     // A tile falls, warned from a tick (known from its pattern's start): no slab rises on it from
@@ -1035,8 +1064,15 @@ export class ArenaFloor {
         if (tiles.some((j) => this.dropWarnAt[j] !== NONE)) {
             return;
         }
+        // Held (hold): it cracks, and stays
+        if (this.holds.length > 0 && tiles.some((j) => this.isHeld(j, from))) {
+            for (const j of tiles) {
+                this.cracked[j] = 1;
+            }
+            return;
+        }
         const warn =
-            this.layout.type[i] === TYPE_FRAGILE
+            this.layout.type[i] === TYPE_FRAGILE || this.cracked[i]
                 ? Math.round(this.dropWarn * (this.def.drop.fragile?.warn ?? FRAGILE_WARN))
                 : this.dropWarn;
         for (const j of tiles) {
@@ -1046,6 +1082,78 @@ export class ArenaFloor {
             this.warnAt[j] = NONE;
             this.cueAt[j] = known;
             this.cueBold[j] = this.bold ? 1 : 0;
+        }
+    }
+
+    // The floor held round a point (world tiles) till a tick: nothing whose middle is within
+    // radius falls before then, it cracks instead (an anchor thrown down). What's going there
+    // already is kept, cracked; what's gone stays gone.
+    hold(x: number, y: number, radius: number, until: number, tick: number): void {
+        this.holds.push({ x, y, radius, until });
+        this.forTilesWithin(x, y, radius, (i) => {
+            if (this.dropWarnAt[i] === NONE || this.dropAt[i] <= tick) {
+                return;
+            }
+            for (const j of slabTiles(this.layout, i)) {
+                this.dropWarnAt[j] = NONE;
+                this.dropAt[j] = NONE;
+                this.cueAt[j] = NONE;
+                this.cracked[j] = 1;
+            }
+        });
+    }
+
+    // Whether a tile's held from falling at a tick (hold)
+    isHeld(i: number, tick: number): boolean {
+        const cx = this.x0 + (i % this.sizeX) + 0.5;
+        const cy = this.y0 + Math.floor(i / this.sizeX) + 0.5;
+        return this.holds.some(
+            (hold) =>
+                hold.until > tick &&
+                (cx - hold.x) * (cx - hold.x) + (cy - hold.y) * (cy - hold.y) <=
+                    hold.radius * hold.radius,
+        );
+    }
+
+    // A boss's blow rends a tile (world tiles): whole, it cracks; cracked already, it falls, unless
+    // that would cut the floor into more pieces. Whether it's to fall.
+    rend(tileX: number, tileY: number, tick: number): boolean {
+        const i = this.index(tileX, tileY);
+        if (i < 0 || !this.canFall(i) || this.isGone(i, tick) || this.dropWarnAt[i] !== NONE) {
+            return false;
+        }
+        const tiles = slabTiles(this.layout, i);
+        if (!this.cracked[i]) {
+            for (const j of tiles) {
+                this.cracked[j] = 1;
+            }
+            return false;
+        }
+        if (!this.def.drop.islands && this.splits(tiles)) {
+            return false;
+        }
+        this.bold = (this.def.cue ?? "subtle") === "bold";
+        this.drop(i % this.sizeX, Math.floor(i / this.sizeX), tick, tick);
+        return this.dropWarnAt[i] !== NONE;
+    }
+
+    // Each tile of the floor whose middle is within radius of a point (world tiles)
+    private forTilesWithin(x: number, y: number, radius: number, each: (i: number) => void): void {
+        const fromX = Math.max(0, Math.floor(x - radius - this.x0));
+        const toX = Math.min(this.sizeX - 1, Math.floor(x + radius - this.x0));
+        const fromY = Math.max(0, Math.floor(y - radius - this.y0));
+        const toY = Math.min(this.sizeY - 1, Math.floor(y + radius - this.y0));
+        for (let ty = fromY; ty <= toY; ty++) {
+            for (let tx = fromX; tx <= toX; tx++) {
+                const dx = this.x0 + tx + 0.5 - x;
+                const dy = this.y0 + ty + 0.5 - y;
+                if (
+                    dx * dx + dy * dy <= radius * radius &&
+                    this.layout.mask[tx + ty * this.sizeX]
+                ) {
+                    each(tx + ty * this.sizeX);
+                }
+            }
         }
     }
 

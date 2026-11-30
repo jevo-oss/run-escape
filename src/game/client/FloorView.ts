@@ -83,6 +83,8 @@ const PLATE_RESTING = 0.12;
 const CRACK_DARKEN = 0.2;
 const CRACK_SINK = 0.02;
 const CRACK_TILT = 22;
+// A cracked tile (ArenaFloor.cracked) looks like a fragile one that's risen this many times
+const CRACKED_HITS = 2;
 // A raised tile's sides (FloorTileRuleDef.height): the tile again under itself down to the floor,
 // a slab's thickness at a time, from this shade to this
 const PLINTH_TOP = 0xd8d8d8;
@@ -395,7 +397,12 @@ export class FloorView {
             const x = floor.x0 + col + w / 2;
             const y = floor.y0 + row + h / 2;
             // A fragile tile that's risen shows it (FloorSkinDef.stages), if it has stages
-            const hits = layout.type[i] === TYPE_FRAGILE ? Math.min(floor.hits[i], fragileHits) : 0;
+            // and one that's cracked (a hold kept it, or a boss's blow: ArenaFloor.cracked) as one
+            // that's risen nearly to giving way
+            const hits = Math.max(
+                layout.type[i] === TYPE_FRAGILE ? Math.min(floor.hits[i], fragileHits) : 0,
+                floor.cracked[i] * CRACKED_HITS,
+            );
             let skinIndex = layout.skin[i];
             const stages = skinDefs[skinIndex]?.stages;
             if (hits > 0 && stages && stages.length > 0) {
@@ -752,7 +759,8 @@ export class FloorView {
                 layout.ramp[j] !== RAMP_NONE ||
                 layout.type[j] === TYPE_PILLAR ||
                 Math.abs(layout.height[j] - lift) > 0.01 ||
-                (layout.type[j] === TYPE_FRAGILE && floor.hits[j] > 0)
+                (layout.type[j] === TYPE_FRAGILE && floor.hits[j] > 0) ||
+                floor.cracked[j] === 1
             ) {
                 return false;
             }
