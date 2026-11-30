@@ -315,6 +315,7 @@ import {
 } from "./arena";
 import {
     ActivePowerUp,
+    Anchor,
     BossIntro,
     BossPhase,
     BossQuarters,
@@ -432,6 +433,16 @@ const HIT_INVULNERABLE_TICKS = 12;
 // trying this many places for each
 const SCATTER_GAP = 0.4;
 const SCATTER_ATTEMPTS = 40;
+// Tiles between the points a spoke's walked along by (GroundPatternDef spokes)
+const SPOKE_STEP = 0.25;
+// An anchor's chain that caught a boss it couldn't stun (within its stunGrace) is seen this long
+const BIND_SHOWN = 0.6;
+// A boss this near the arena's middle is there already, for an attack that goes there (toMiddle)
+const TO_MIDDLE_THERE = 0.25;
+// A step round the rim (BossAttackDef.rim): the spots round it it's tried at, and how much chance
+// (radians) there is in which of those far round it takes
+const RIM_TURNS = 32;
+const RIM_CHANCE = 1.2;
 // How far back a ground attack's trail can reach (GroundPatternDef spots "trail"): each hero's
 // last this many seconds of where they stood are kept
 export const TRAIL_SECONDS = 3;
@@ -1922,6 +1933,11 @@ export class Sim {
     private readonly bulletTargets: BulletTarget[] = [];
     // What a boss has marked on the ground, and its corpse flowers
     hazards: GroundHazard[] = [];
+    // The casts of ground marks (GroundHazard.cast) with one that's caught someone, till the last
+    // of them lands
+    private castsHit = new Set<number>();
+    // Each hero's anchor thrown down (FightAbilityDef.anchor), while it stands
+    anchors: Anchor[] = [];
     quarters?: BossQuarters;
     // A boss's entrance under way, and a boss it's just the player and
     // (BossIntroDef.alone), for as long as it's up
@@ -4116,6 +4132,9 @@ export class Sim {
             this.stepRevives();
         }
         this.stepHeldAbilities();
+        if (this.anchors.length > 0) {
+            this.anchors = this.anchors.filter((anchor) => anchor.until > this.tick);
+        }
         if (this.kitCasts.length > 0) {
             this.stepKit();
         }
@@ -13526,6 +13545,7 @@ export class Sim {
         const totemsDef = phases.totems;
         if (!totemsDef) {
             boss.speed *= phases.phases[0].speed ?? 1;
+            const opener = phases.phases[0].opener;
             boss.bossState!.phase = {
                 index: 0,
                 stage: "hp",
@@ -13534,6 +13554,8 @@ export class Sim {
                 totems: [],
                 ambientNext: 0,
                 startTick: this.tick,
+                // What it begins its first phase with, as it does each later one (the seal)
+                ...(opener && { opener: boss.def.boss!.attacks.find((a) => a.name === opener) }),
             };
             return;
         }
@@ -13980,11 +14002,21 @@ export class Sim {
     }
 
     // The marks of a ground attack, there from now until they land
-    private markGround(enemy: Enemy, attack: BossAttackDef, landTick: number): void {
+    // from: where the boss will stand as it lands, when it isn't there yet (toMiddle), for its spokes
+    private markGround(
+        enemy: Enemy,
+        attack: BossAttackDef,
+        landTick: number,
+        from: { x: number; y: number } = enemy,
+    ): void {
         const ground = attack.ground;
         if (!ground) {
             return;
         }
+        // A spokes attack's guard drops only if every one of its strips misses (stepHazards)
+        const cast = ground.spots.some((spots) => spots.shape === "spokes")
+            ? this.nextUid
+            : undefined;
         const player = this.player;
         const damage = attack.damage > 0 && !ground.safe ? this.getBossDamage(enemy, attack) : 0;
         const armed = ground.armed !== undefined;
@@ -14000,8 +14032,9 @@ export class Sim {
             x: number,
             y: number,
             square?: { half: number; start: number; land: number },
+            strip?: { dirX: number; dirY: number; length: number; land: number },
         ) => {
-            const land = square?.land ?? landTick;
+            const land = square?.land ?? strip?.land ?? landTick;
             this.hazards.push({
                 uid: this.nextUid++,
                 enemyUid: enemy.uid,
@@ -14022,6 +14055,10 @@ export class Sim {
                 nextHurt: -1,
                 ...(square && { half: square.half }),
                 ...(akkha && { light: glow(x, y) }),
+                ...(strip && {
+                    strip: { dirX: strip.dirX, dirY: strip.dirY, length: strip.length },
+                }),
+                ...(cast !== undefined && { cast }),
             });
         };
         for (const spots of ground.spots) {
@@ -14063,6 +14100,18 @@ export class Sim {
                                 player.y + (j - half) * spots.spacing,
                             );
                         }
+                    }
+                    break;
+                }
+                case "spokes": {
+                    // Out from where it stands, evenly round, each to the floor's edge
+                    const land = landTick + secondsToTicks(spots.then ?? 0);
+                    for (let k = 0; k < spots.count; k++) {
+                        const angle = (spots.offset / 180 + (2 * k) / spots.count) * Math.PI;
+                        const dirX = fm.cos(angle);
+                        const dirY = fm.sin(angle);
+                        const length = this.spokeLength(from.x, from.y, dirX, dirY, spots.length);
+                        add(from.x, from.y, undefined, { dirX, dirY, length, land });
                     }
                     break;
                 }
@@ -14168,6 +14217,57 @@ export class Sim {
                     }
                     break;
                 }
+            }
+        }
+    }
+
+    // How far a spoke runs out from a point the way it says (GroundPatternDef spokes): to the last
+    // tile of the map's floor before its edge, inside the boss's square (not out along a bridge),
+    // no further than most
+    private spokeLength(x: number, y: number, dirX: number, dirY: number, most: number): number {
+        const floor = this.floor;
+        const arena = this.bossArena;
+        let length = 0;
+        for (let d = SPOKE_STEP; d <= most; d += SPOKE_STEP) {
+            const px = x + dirX * d;
+            const py = y + dirY * d;
+            const i = floor ? floor.index(Math.floor(px), Math.floor(py)) : 0;
+            if (
+                px < arena.minX ||
+                py < arena.minY ||
+                px > arena.maxX ||
+                py > arena.maxY ||
+                i < 0 ||
+                (floor && !floor.layout.mask[i])
+            ) {
+                break;
+            }
+            length = d;
+        }
+        return length;
+    }
+
+    // A spoke landing rends the floor's tiles along it (GroundPatternDef.rends): each whose middle
+    // is within half a tile of its line
+    private rendAlong(hazard: GroundHazard): void {
+        const floor = this.floor;
+        const strip = hazard.strip;
+        if (!floor || !strip) {
+            return;
+        }
+        let last = -1;
+        for (let d = 0; d <= strip.length; d += SPOKE_STEP) {
+            const tileX = Math.floor(hazard.x + strip.dirX * d);
+            const tileY = Math.floor(hazard.y + strip.dirY * d);
+            const i = floor.index(tileX, tileY);
+            if (i < 0 || i === last) {
+                continue;
+            }
+            last = i;
+            const side =
+                (tileX + 0.5 - hazard.x) * -strip.dirY + (tileY + 0.5 - hazard.y) * strip.dirX;
+            if (Math.abs(side) <= 0.5) {
+                floor.rend(tileX, tileY, this.tick);
             }
         }
     }
@@ -15875,7 +15975,25 @@ export class Sim {
                 // else landed on anyone this tick, so a mark that missed beside one that hit
                 // doesn't count
                 const opens = hazard.attack.opens;
-                if (
+                if (hazard.cast !== undefined) {
+                    // One of a cast (a spokes attack's): its guard drops once the last of them
+                    // has landed, if none caught anyone
+                    if (hazard.hit.length > 0) {
+                        this.castsHit.add(hazard.cast);
+                    }
+                    const more = hazards.some(
+                        (other) =>
+                            other !== hazard && other.cast === hazard.cast && other.endTick !== -1,
+                    );
+                    if (!more) {
+                        const missed = !this.castsHit.delete(hazard.cast);
+                        const boss = this.enemies.find((e) => e.uid === hazard.enemyUid);
+                        if (missed && opens !== undefined && boss) {
+                            this.dropGuard(boss, opens, false, hazard.attack.name);
+                            this.playMiss(boss, hazard.attack);
+                        }
+                    }
+                } else if (
                     opens !== undefined &&
                     !lingers &&
                     hazard.hit.length === 0 &&
@@ -15920,6 +16038,10 @@ export class Sim {
             this.impactTick = this.tick;
             this.showImpact(first ? attack.impact : { spots: attack.impact.spots }, x, y);
         }
+        // A spoke rends the floor along it (GroundPatternDef.rends)
+        if (show && attack.ground?.rends) {
+            this.rendAlong(hazard);
+        }
         // Struck under its own boss's middle (BossAttackDef.turns)
         if (show && hit && attack.turns) {
             const boss = this.enemies.find((e) => e.uid === hazard.enemyUid);
@@ -15952,7 +16074,7 @@ export class Sim {
             if (effect) {
                 effect.fitRadius = radius * grab.fit;
             }
-        } else if (!attack.ground?.spotAnim) {
+        } else if (!attack.ground?.spotAnim && !hazard.strip) {
             this.emit({ type: "bossSwing", x, y, radius });
         }
         if (!hit) {
@@ -15964,11 +16086,24 @@ export class Sim {
         this.forEachHeroInReach(() => {
             const player = this.player;
             const index = this.hero.index;
+            const strip = hazard.strip;
             if (
                 this.runOver ||
-                (half
-                    ? !circleInBox(player.x, player.y, player.radius, x, y, half, half)
-                    : fm.hypot(player.x - x, player.y - y) > reach + player.radius) ||
+                (strip
+                    ? !inStrip(
+                          player.x,
+                          player.y,
+                          player.radius,
+                          x,
+                          y,
+                          strip.dirX,
+                          strip.dirY,
+                          strip.length,
+                          radius * 2,
+                      )
+                    : half
+                      ? !circleInBox(player.x, player.y, player.radius, x, y, half, half)
+                      : fm.hypot(player.x - x, player.y - y) > reach + player.radius) ||
                 landed[index] ||
                 hazard.hit.includes(index)
             ) {
@@ -16480,6 +16615,12 @@ export class Sim {
                 (!attack.expert || this.expert) &&
                 (!attack.empowered || state.tempo !== undefined) &&
                 (!attack.phases || !phase || attack.phases.includes(phase.index + 1)) &&
+                // Some only past a share of its hitpoints, or before it (BossAttackDef.whileHp)
+                (!attack.whileHp ||
+                    ((attack.whileHp.below === undefined ||
+                        enemy.hp <= enemy.maxHp * attack.whileHp.below) &&
+                        (attack.whileHp.above === undefined ||
+                            enemy.hp > enemy.maxHp * attack.whileHp.above))) &&
                 // Some only while the party's in one world (BossAttackDef.world)
                 (attack.world === undefined || attack.world === this.layer) &&
                 !(attack.parasite && this.parasite) &&
@@ -16777,6 +16918,18 @@ export class Sim {
                 attack.name,
             );
         }
+        // What it gathers to let go, on it as it winds up (BossAttackDef.windupSpotAnim)
+        if (attack.windupSpotAnim !== undefined) {
+            const at = middle ?? enemy;
+            this.addEffect(
+                attack.windupSpotAnim,
+                at.x,
+                at.y,
+                0,
+                landTick - startTick,
+                middle ? undefined : enemy.uid,
+            );
+        }
         // Its lunge copied by whatever echoes it, each from where it stands (EnemyDef.echoes)
         this.startEchoes(enemy, attack, landTick - startTick);
         // The debris coming down ahead of what lands (BossAttackDef.shadow)
@@ -16786,8 +16939,9 @@ export class Sim {
                 this.addEffect(debris, x, y, 0, landTick - startTick);
             }
         }
-        // What it does to the floor as it starts, at the player it's after (or from itself)
-        if (attack.floor) {
+        // What it does to the floor as it starts, at the player it's after (or from itself); a
+        // blast's as it lands, where it lands (floorAt "landing")
+        if (attack.floor && attack.floorAt !== "landing") {
             this.floorAct(attack.floor, attack.floorAt === "boss" ? enemy : player);
         }
         // Falling out of the sky onto where they stand, and dark as it falls (a meteor)
@@ -16808,7 +16962,7 @@ export class Sim {
             this.markGround(enemy, attack, this.tick);
         }
         if (attack.kind === "ground") {
-            this.markGround(enemy, attack, landTick);
+            this.markGround(enemy, attack, landTick, middle);
             // What comes up out of the marks plays out before anything else:
             // the next round of claws waits for the hands
             const grab = attack.ground?.grab;
@@ -18072,6 +18226,9 @@ export class Sim {
         if (ability.turn) {
             return (ready || this.abilityNearlyReady(ability)) && this.canTurn();
         }
+        if (ability.anchor) {
+            return (ready || this.abilityNearlyReady(ability)) && !this.intro;
+        }
         if (ability.kindle) {
             return (
                 (ready || this.abilityNearlyReady(ability)) && this.kindleBrazier(0) !== undefined
@@ -18090,6 +18247,10 @@ export class Sim {
         // One that turns the world goes off wherever the boss is
         if (ability.turn) {
             return this.hero.abilityReadyTick <= soon && this.canTurn();
+        }
+        // One thrown down where you stand goes off wherever the boss is
+        if (ability.anchor) {
+            return this.hero.abilityReadyTick <= soon && !this.intro;
         }
         // One that lights a brazier goes off beside one, wherever the boss is
         if (ability.kindle) {
@@ -18154,6 +18315,9 @@ export class Sim {
         if (ability.kindle) {
             return this.fireKindle(ability, ability.kindle);
         }
+        if (ability.anchor) {
+            return this.fireAnchor(ability, ability.anchor);
+        }
         const boss = this.abilityTarget(ability);
         if (!boss) {
             return this.fireCut(ability);
@@ -18198,6 +18362,63 @@ export class Sim {
         }
         this.breakChannel(boss);
         this.cutWithAbility(ability, boss);
+        return true;
+    }
+
+    // An anchor thrown down where the current hero stands (FightAbilityDef.anchor: Ocellus's), boss
+    // near or not: the floor round it held while it stands, and the boss in its reach bound by its
+    // chain, stunned with its guard down (or only its guard, so soon after a stun)
+    private fireAnchor(
+        ability: FightAbilityDef,
+        anchor: NonNullable<FightAbilityDef["anchor"]>,
+    ): boolean {
+        if (this.intro) {
+            return false;
+        }
+        const hero = this.hero;
+        const player = this.player;
+        hero.abilityReadyTick = this.tick + secondsToTicks(ability.cooldown);
+        const until = this.tick + secondsToTicks(anchor.seconds);
+        const thrown: Anchor = {
+            hero: hero.index,
+            x: player.x,
+            y: player.y,
+            from: this.tick,
+            until,
+        };
+        // One of theirs at a time: a new one takes the old one's place
+        this.anchors = this.anchors.filter((other) => other.hero !== hero.index);
+        this.anchors.push(thrown);
+        this.floor?.hold(player.x, player.y, anchor.hold, until, this.tick);
+        if (ability.playerSeq !== undefined) {
+            player.attackSeq = ability.playerSeq;
+            player.attackStart = this.tick;
+        }
+        this.showImpact(anchor.land, player.x, player.y);
+        const boss = this.abilityTarget(ability);
+        this.emit({
+            type: "ability",
+            abilityId: ability.id,
+            enemyId: boss?.def.id ?? "",
+            sound: ability.sound ?? -1,
+            x: player.x,
+            y: player.y,
+            opened: boss !== undefined && this.isExposed(boss),
+        });
+        if (boss) {
+            this.dropGuard(boss, anchor.stun, true, ability.name);
+            const state = boss.bossState;
+            const held = this.isStunned(boss) ? (state?.stunEnd ?? this.tick) : this.tick;
+            thrown.bound = {
+                uid: boss.uid,
+                until: Math.min(until, Math.max(held, this.tick + secondsToTicks(BIND_SHOWN))),
+            };
+            if (ability.damage > 0) {
+                this.damageSource = `ability:${ability.id}`;
+                this.damageEnemy(boss, ability.damage, 0, player.x, player.y);
+            }
+            this.breakChannel(boss);
+        }
         return true;
     }
 
@@ -19002,6 +19223,12 @@ export class Sim {
                     });
                 }
             }
+            // What it does to the floor where it lands (floorAt "landing"): the tile it hits cracks
+            if (attack.floor && attack.floorAt === "landing") {
+                for (const { x, y } of spots) {
+                    this.floorAct(attack.floor, { x, y });
+                }
+            }
             // Co-op: on anyone it lands on
             let landed = false;
             const sheltered: { x: number; y: number; radius: number }[] = [];
@@ -19118,6 +19345,7 @@ export class Sim {
             // Missed everyone: its guard's down (BossDef.guard)
             if (!landed && attack.opens !== undefined) {
                 this.dropGuard(enemy, attack.opens, false, attack.name);
+                this.playMiss(enemy, attack);
             }
             return;
         }
@@ -19691,7 +19919,9 @@ export class Sim {
         }
         const jump = enemy.def.boss?.leash?.jump;
         const state = enemy.bossState;
-        if (jump && state) {
+        // There already (a charge after a charge): no jump on the spot
+        const there = fm.hypot(spot.x - enemy.x, spot.y - enemy.y) < TO_MIDDLE_THERE;
+        if (jump && state && !there) {
             const ticks = secondsToTicks(jump.seconds);
             state.leap = {
                 toX: spot.x,
@@ -19730,7 +19960,9 @@ export class Sim {
     // Blinks to a free spot about attack.radius tiles from the player
     private teleportBoss(enemy: Enemy, attack: BossAttackDef): void {
         const player = this.player;
-        const spot = this.findSpotNear(player.x, player.y, attack.radius ?? 7, enemy.radius);
+        const spot = attack.rim
+            ? this.rimSpot(enemy, attack.rim)
+            : this.findSpotNear(player.x, player.y, attack.radius ?? 7, enemy.radius);
         if (!spot) {
             return;
         }
@@ -19743,6 +19975,69 @@ export class Sim {
         if (attack.impactSpotAnim !== undefined) {
             this.addEffect(attack.impactSpotAnim, spot.x, spot.y, 0, 60);
         }
+        // Turned to them, and seen arriving (BossAttackDef.rim arriveSeq)
+        enemy.yaw = yawFromVector(player.x - spot.x, player.y - spot.y);
+        const arrive = attack.rim?.arriveSeq;
+        if (arrive !== undefined) {
+            enemy.anim = "attack";
+            enemy.attackSeq = arrive;
+            enemy.animStart = this.tick;
+        }
+    }
+
+    // Where a teleport round the rim lands (BossAttackDef.rim): distance tiles from the arena's
+    // middle, near to far tiles from the player, as far round from where it stood as it can be,
+    // give or take; on floor there's room on. With nowhere in that band, the far side from them.
+    private rimSpot(
+        enemy: Enemy,
+        rim: NonNullable<BossAttackDef["rim"]>,
+    ): { x: number; y: number } | undefined {
+        const player = this.player;
+        const arena = this.bossArena;
+        const rise = this.map.features?.rise;
+        const middleX = rise?.x ?? (arena.minX + arena.maxX) / 2;
+        const middleY = rise?.y ?? (arena.minY + arena.maxY) / 2;
+        const was = fm.atan2(enemy.y - middleY, enemy.x - middleX);
+        const near = rim.near ?? 0;
+        const far = rim.far ?? Infinity;
+        let best: { x: number; y: number } | undefined;
+        let bestScore = -Infinity;
+        for (let k = 0; k < RIM_TURNS; k++) {
+            const angle = (k / RIM_TURNS) * Math.PI * 2;
+            const x = middleX + fm.cos(angle) * rim.distance;
+            const y = middleY + fm.sin(angle) * rim.distance;
+            const away = fm.hypot(x - player.x, y - player.y);
+            if (away < near || away > far || !this.isWalkableTile(Math.floor(x), Math.floor(y))) {
+                continue;
+            }
+            // How far round from where it stood (0 to pi), and a little chance
+            const turned = fm.acos(Math.max(-1, Math.min(1, fm.cos(angle - was))));
+            const score = turned + this.rng.range(0, RIM_CHANCE);
+            if (score > bestScore) {
+                best = { x, y };
+                bestScore = score;
+            }
+        }
+        if (!best) {
+            const away = fm.atan2(middleY - player.y, middleX - player.x);
+            const x = middleX + fm.cos(away) * rim.distance;
+            const y = middleY + fm.sin(away) * rim.distance;
+            if (!this.isWalkableTile(Math.floor(x), Math.floor(y))) {
+                return undefined;
+            }
+            best = { x, y };
+        }
+        return findFreeSpot(this.grid, best.x, best.y, enemy.radius);
+    }
+
+    // Its miss seen (BossAttackDef.missSeq): spent, as its guard drops
+    private playMiss(enemy: Enemy, attack: BossAttackDef): void {
+        if (attack.missSeq === undefined || !this.isExposed(enemy) || this.isStunned(enemy)) {
+            return;
+        }
+        enemy.anim = "attack";
+        enemy.attackSeq = attack.missSeq;
+        enemy.animStart = this.tick;
     }
 
     // A piece of debris down at x, y (BossAttackDef.debris), the oldest gone past the most

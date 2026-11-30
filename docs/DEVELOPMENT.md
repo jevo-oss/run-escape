@@ -1397,6 +1397,35 @@ A boss's fight is in its `BossDef` and `BossAttackDef`, with no boss named in `S
       one its rig can play. Name only a phase's attacks to keep it to that phase. The bot reads
       every strip winding up (`lungeStrips`), and with two or more steps to the nearest spot
       none reaches (`sharedPocket`); with one it steps across it as before.
+    - A fight on a floor that falls (Ocellus's, `content/archiveHeart.ts`, the floor laid in
+      pieces: the platform and four islands). `ArenaFloor` keeps a floor from being cut into more
+      pieces than it's in (`splits`, by counting them), not from being in more than one, so a floor
+      laid with islands still lets tiles go. A tile can be `cracked`: it falls on a fragile tile's
+      shorter warning, and it's whole again once it's fallen and back. `ArenaFloor.hold` keeps
+      what's within a radius of a point from falling till a tick (it cracks instead, and what was
+      going there is kept, cracked); `rend` cracks a whole tile and drops a cracked one. A blast's
+      `floorAt: "landing"` does its `floor` action as it lands, at each spot (his earth's
+      `dropUnder`), and its `flight` is how long its `spotAnim`'s seen flying in. A ground
+      attack's `spokes` spots are strips out from the boss, evenly round from `offset` degrees, to
+      the floor's edge inside the `bossArena` (`spokeLength`), each a `GroundHazard` with a `strip`
+      hit as `inStrip`, landing `then` seconds after the rest; `rends` rends the tiles under each
+      strip's line (`rendAlong`). Its marks are one `cast`, so `opens` drops the guard only once
+      the last of them has landed with none catching anyone (`castsHit`), and `missSeq` plays as
+      a miss drops it. `whileHp` keeps an attack to above or below a share of the boss's
+      hitpoints within a phase, `windupSpotAnim` shows on it through a windup, a teleport's `rim`
+      takes it to a ring round the arena's middle, as far round from where it stood as it can be
+      while near to far from the player, with `arriveSeq`, and a `toMiddle` attack doesn't jump
+      on the spot when the boss is there already (`TO_MIDDLE_THERE`). A boss fought by its
+      hitpoints begins its first phase with that phase's `opener` too (his seal: the bridge
+      falls). `FightAbilityDef.anchor` is a button thrown down where the hero stands, boss near
+      or not (`fireAnchor`, `Sim.anchors`): its loc stands for `seconds` with the floor held round
+      it, and the boss within `reach` (`openReach` with its guard down) is stunned with its guard
+      down, as `stun` does, through `stunGrace`. `BossFightView` draws the anchor, its chain to the
+      boss it caught and the ring it holds, a spoke's cracks laid down it lit violet (the crack
+      model is the Archive's own tiles breaking, lost on them unlit), and `FloorView` a cracked
+      tile as a fragile one near giving way. `guideText` gives the button's hint its own words.
+      The bot's read is `anchorFightMove` and `anchorPress` (`bossReads.ts`); `ANCHOR=never` is
+      `SMITE=0`.
 - A map's `music` names an OSRS track, and its recording (from the OSRS Wiki) goes in
   `src/media/music` as the name in lower case with underscores: `the_bane_of_ashihama.ogg` for
   Phosani's Nightmare. `GameClient` finds the files with a glob, so a track can be named before

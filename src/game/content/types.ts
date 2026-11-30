@@ -609,7 +609,16 @@ export type GroundPatternDef = {
         // trail: on where the player stood each of these many seconds ago (at most
         // TRAIL_SECONDS), so the path they've just walked bursts (the Champion of Scabaras)
         | { shape: "trail"; ago: number[] }
+        // spokes: count strips out from the boss, evenly round, the first offset degrees round
+        // from east (0: east, north, west and south; 45: the diagonals), radius tiles either side
+        // of each, out to length tiles or the floor's edge (MapDef.floor), whichever's nearer;
+        // landing then seconds after the attack's windup (with the rest, unset). Shown from the
+        // start. Ocellus's Rending Charge, down the rose's spokes.
+        | { shape: "spokes"; count: number; offset: number; length: number; then?: number }
     )[];
+    // Its spokes rend the floor's tiles along them as they land (ArenaFloor.rend): whole, a
+    // tile cracks, and cracked already, it falls
+    rends?: boolean;
     // Marked by a shadow on the floor, darkening as what falls comes down (BossAttackDef.falls),
     // rather than by its spot animation
     shadow?: boolean;
@@ -945,9 +954,10 @@ export type BossAttackDef = {
     windup: number;
     // What it does to the map's floor (MapDef.floor) as it starts, aimed at the player it's after
     // (Sim.floorAct): drop the tile under them, start a pattern, change phase. floorAt "boss":
-    // aimed at the boss instead (a ripple out from its stomp)
+    // aimed at the boss instead (a ripple out from its stomp); "landing": a blast's, done as it
+    // lands, at each spot it lands on (Ocellus's earth cracking the tile it hits)
     floor?: FloorActionDef;
-    floorAt?: "boss";
+    floorAt?: "boss" | "landing";
     // What it does with the map's rule (MapDef.rule), as it lands: heart, a root heart where the
     // boss lands, the first time it's used; lane, roots laid along the way a surge or lunge went,
     // radius tiles either side of it; vent, under the cold (ColdRuleDef), the gas vent nearest
@@ -1004,7 +1014,7 @@ export type BossAttackDef = {
     spotAnim?: number;
     impactSpotAnim?: number;
     // Projectiles: an item drawn in flight instead of spotAnim (Oddenstein's potions), this
-    // many times its usual size
+    // many times its usual size (a wave's spotAnim too: Ocellus's water)
     projectileObjId?: number;
     projectileScale?: number;
     // Summons: what comes, and how many.
@@ -1131,6 +1141,23 @@ export type BossAttackDef = {
     takeCover?: { reach: number; share: number };
     // Only used in these of the boss's phases (BossDef.phases), counting from 1
     phases?: number[];
+    // Only used while its hitpoints are below (or at) this share of its most, or above it: a turn
+    // within a phase (Ocellus's Rending Charge, a pair from 85%)
+    whileHp?: { below?: number; above?: number };
+    // Blasts: seconds its spotAnim's seen flying from the boss before it lands
+    // (BossFightView's FLIGHT_SECONDS when unset): a bolt thrown the whole of its warning
+    flight?: number;
+    // Teleports: to a spot distance tiles from the arena's middle (ArenaFeatures.rise, or the
+    // bossArena's), near to far tiles from the player, as far round from where it stood as it can
+    // be (give or take), rather than near them; playing arriveSeq as it's there (Ocellus's Keeper's
+    // Step round the rim, kept on the screen)
+    rim?: { distance: number; near?: number; far?: number; arriveSeq?: number };
+    // Its animation as it misses and its guard drops (opens): Ocellus spent by a charge that
+    // caught no one
+    missSeq?: number;
+    // Shown on the boss from its windup's start till it lands (where it's going, with toMiddle):
+    // what it gathers to let go (Ocellus's charge)
+    windupSpotAnim?: number;
     // The Tombs: only used with this invocation on (Feeling Special's tracked lunge)
     onlyWith?: string;
     // Said over the boss's head when it's used, like OSRS overhead chat
@@ -1340,6 +1367,23 @@ export type FightAbilityDef = {
     // Stuns the boss it lands on for this many seconds (BossDef.guard: its guard down, whatever it
     // was winding up lost), as an attack of its arena's does (the Awakened Leviathan's Shadow)
     stun?: number;
+    // Thrown down where the hero stands, whether the boss is near or not (Ocellus's Anchor):
+    // locId stands there for seconds, with the floor within hold tiles of it held
+    // (ArenaFloor.hold: what would fall cracks instead), and the boss within reach of it as it
+    // lands (openReach while its guard's down) is caught by its chain, drawn as chainSpotAnim
+    // laid from it to the boss: stunned stun seconds, its guard down (BossDef.guard; within its
+    // stunGrace, only its guard drops). land is what's thrown up where it lands.
+    anchor?: {
+        locId: number;
+        seconds: number;
+        hold: number;
+        stun: number;
+        chainSpotAnim?: number;
+        land?: ImpactDef;
+    };
+    // The coaching hint's own words (guide), round the button's name for the input in use, in
+    // place of the guard-down one's: before it, and after
+    guideText?: [string, string];
 };
 
 // A spot animation an impact shows, scaled so its model's radius is fit tiles when that's set

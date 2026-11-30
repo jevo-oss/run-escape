@@ -340,6 +340,23 @@ export type GroundHazard = {
     // Its glow in place of its ground's (GroundPatternDef.light): an Akkha mark's quadrant's
     // element (BossAttackDef.elemental). Only drawn.
     light?: LightLook;
+    // A strip out from x, y this long the way it says, radius either side, rather than a circle
+    // (GroundPatternDef spokes)
+    strip?: { dirX: number; dirY: number; length: number };
+    // The cast it's one of (the uid of the first of its marks), when its attack opens the boss's
+    // guard only if all of them miss (a spokes attack's)
+    cast?: number;
+};
+
+// A fight's anchor thrown down (FightAbilityDef.anchor), by hero, standing from from till until
+// (ticks); and the boss its chain caught, by uid, held till then
+export type Anchor = {
+    hero: number;
+    x: number;
+    y: number;
+    from: number;
+    until: number;
+    bound?: { uid: number; until: number };
 };
 
 // A boss's corpse flowers (BossAttackDef quarters), crossing at (x, y). The

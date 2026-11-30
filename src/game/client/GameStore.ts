@@ -498,6 +498,9 @@ export type AbilityView = {
     description?: string;
     // It coaches (FightAbilityDef.guide): the hint, and the guard-down tag and pulse
     guide: boolean;
+    // The hint's own words round the button's name, in place of the guard-down one's
+    // (FightAbilityDef.guideText), in English
+    guideText?: [string, string];
     // The run has items (not a one-fight map): on a touch screen it goes above their corner
     withItems: boolean;
     // Say what it's for (it's not been used yet this session, early in a fight)

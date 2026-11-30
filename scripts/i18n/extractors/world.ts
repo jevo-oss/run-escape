@@ -132,6 +132,9 @@ function mapMessages(): Messages {
         put(messages, `map.${map.id}.warning`, map.finalBossWarning);
         put(messages, `map.${map.id}.victory`, map.victoryText);
         put(messages, `map.${map.id}.ability`, map.fight?.ability?.name);
+        // Its coaching hint's own words (FightAbilityDef.guideText), round the button's name
+        put(messages, `map.${map.id}.ability.guide.before`, map.fight?.ability?.guideText?.[0]);
+        put(messages, `map.${map.id}.ability.guide.after`, map.fight?.ability?.guideText?.[1]);
         map.raid?.rooms.forEach((room, i) => put(messages, `raid.${map.id}.room.${i}`, room.name));
         put(messages, `fun.${map.id}.together`, map.fun?.bosses?.together?.message);
         map.fun?.playerChat?.lines.forEach((line, i) =>

@@ -59,7 +59,11 @@ export function AbilityButton({
             ) : (
                 ability.hint && (
                     <span className="ui-ability-hint" role="status">
-                        {t("canvas.ability_guide")} {press} {t("canvas.ability_guide_action")}
+                        {ability.guideText ? tl(ability.guideText[0]) : t("canvas.ability_guide")}{" "}
+                        {press}{" "}
+                        {ability.guideText
+                            ? tl(ability.guideText[1])
+                            : t("canvas.ability_guide_action")}
                     </span>
                 )
             )}

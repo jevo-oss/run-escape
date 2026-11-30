@@ -393,6 +393,9 @@ export function getSpotAnimIds(): number[] {
     };
     for (const map of MAPS) {
         addImpact(map.fight?.ability?.impact);
+        // An anchor's landing, and its chain (FightAbilityDef.anchor)
+        addImpact(map.fight?.ability?.anchor?.land);
+        add(map.fight?.ability?.anchor?.chainSpotAnim);
     }
     // The Tombs' button
     for (const map of ALL_MAPS) {
@@ -444,7 +447,7 @@ export function getSpotAnimIds(): number[] {
                 attack.impactSpotAnim,
                 attack.shards?.spotAnim,
             );
-            add(attack.ground?.spotAnim, attack.ground?.middleSpotAnim);
+            add(attack.ground?.spotAnim, attack.ground?.middleSpotAnim, attack.windupSpotAnim);
             // An exhumed's orb as it heals its boss, and its end as it's smothered
             add(attack.ground?.smother?.healSpotAnim, attack.ground?.smother?.smotheredSpotAnim);
             add(...(attack.impactSpotAnims ?? []));
@@ -921,6 +924,9 @@ export class GameAssets {
             enemy.blinks?.surface?.seq ?? -1,
             enemy.echoes?.seq ?? -1,
             ...(enemy.boss?.attacks.map((a) => a.seq ?? -1) ?? []),
+            // What it plays as it misses, and as it arrives from a step round the rim
+            ...(enemy.boss?.attacks.map((a) => a.missSeq ?? -1) ?? []),
+            ...(enemy.boss?.attacks.map((a) => a.rim?.arriveSeq ?? -1) ?? []),
             enemy.boss?.intro?.seq ?? -1,
             enemy.boss?.surgeSeq ?? -1,
             enemy.boss?.leash?.jump?.downSeq ?? -1,
@@ -1118,6 +1124,15 @@ export class GameAssets {
         );
         for (const locId of wreckLocs) {
             requests.push({ kind: "loc", key: "loc:" + locId, locId, animated: true });
+        }
+        // A fight's anchor thrown down (FightAbilityDef.anchor)
+        const anchorLocs = new Set(
+            MAPS.flatMap((map) => map.fight?.ability?.anchor?.locId ?? []).filter(
+                (locId) => !wreckLocs.has(locId),
+            ),
+        );
+        for (const locId of anchorLocs) {
+            requests.push({ kind: "loc", key: "loc:" + locId, locId });
         }
         // What's under a floor (the Wardens', as its slabs are)
         for (const map of ALL_MAPS) {

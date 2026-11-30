@@ -26,6 +26,7 @@
 //                    # meteor, unstopped, still kills)
 //   FUNNEL=1 ...     # always takes its best weapon's next level when it's offered
 //   SMITE=0 ...      # never presses a fight's button (MapDef.fight.ability); by default it does
+//   ANCHOR=never ... # the same, said as Ocellus's design says it (his Anchor)
 //                    # whenever the boss's guard is down (BossDef.guard) and it's in reach
 //   MAP=tombs_of_amascut ...   # the Tombs of Amascut, the whole raid (tombsBot.ts)
 //   INVOCATIONS=run_glass_cannon,run_blood_moon MAP=desert ...  # a run's invocations, on a map
@@ -102,6 +103,7 @@ import { findFreeSpot } from "../../src/game/core/world/Collision";
 import { canWalkStraight } from "../../src/game/core/world/FlowField";
 import { makeGrid } from "../../src/game/core/world/testGrid";
 import {
+    anchorFightMove,
     buttonMove,
     cageGap,
     coneStep,
@@ -191,7 +193,8 @@ let ARENA = map.arena;
 const finalBoss = process.env.FINAL_BOSS;
 const fresh = process.env.FRESH === "1";
 const dodges = process.env.DODGE === "1";
-const smites = process.env.SMITE !== "0";
+// ANCHOR=never is SMITE=0 for a fight whose button's an anchor (Ocellus's), as the design names it
+const smites = process.env.SMITE !== "0" && process.env.ANCHOR !== "never";
 const sloppy = process.env.SLOPPY === "1";
 // A sloppy bot's lapses: these seconds in every SLOPPY_EVERY it backs off from the boss
 const SLOPPY_EVERY = 10;
@@ -896,6 +899,11 @@ function fightMove(sim: Sim): { x: number; y: number } | undefined {
         return { x: (x - player.x) / length, y: (y - player.y) / length };
     };
     if (dodges) {
+        // A fight on a floor that falls, with an anchor for a button (Ocellus's): its own read
+        const anchored = anchorFightMove(sim, boss);
+        if (anchored) {
+            return anchored;
+        }
         // A fight of two worlds (the Awakened Whisperer's): her souls in the realm first, and
         // nothing to step out of for a blow the realm's out of (her screech)
         const realm = realmMove(sim);

@@ -2480,7 +2480,7 @@ export class GameView {
         const x = lerp(projectile.prevX, projectile.x, alpha);
         const y = lerp(projectile.prevY, projectile.y, alpha);
         const scale = Math.max(
-            look?.scale ?? 1,
+            look?.scale ?? attack.projectileScale ?? 1,
             (projectile.radius * 128) / Math.max(1, model.radius),
         );
         actors.draw(
@@ -3440,6 +3440,21 @@ export class GameView {
         // edge of a mark whose own look doesn't reach as far as it hits (GroundPatternDef.edge)
         for (const hazard of sim.hazards) {
             const ground = hazard.attack.ground;
+            // A spoke's strip (GroundPatternDef spokes), filling from the boss out as a lunge's does
+            const strip = hazard.strip;
+            if (strip && sim.tick < hazard.landTick && sim.tick >= hazard.startTick) {
+                const t = windupProgress(sim, alpha, hazard.startTick, hazard.landTick);
+                const line = { width: hazard.radius * 2, length: strip.length };
+                const { x, y } = hazard;
+                this.drawFilling(overlay, t, (whole) =>
+                    this.fight.traceGround(
+                        overlay,
+                        sim,
+                        stripCorners(x, y, strip.dirX, strip.dirY, line, whole ? 1 : t),
+                    ),
+                );
+                continue;
+            }
             if ((!ground?.shadow && !ground?.edge) || sim.tick >= hazard.landTick) {
                 continue;
             }

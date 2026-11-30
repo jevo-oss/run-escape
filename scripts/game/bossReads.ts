@@ -3,8 +3,9 @@
 // and aimed shots to step across, a tether's side, a pool or a blast to step out of, a lunge's
 // strip to step off sideways (not back down it), the pocket between two strips, a long wedge to
 // step out of sideways, a surge's lane, marks about to land, a sandstorm's shelter, the boss
-// whose guard is down for the fight's button, and a fight in the dark with a stun for a button
-// (darkFightMove, stunPress). Each says which way to go (a unit step, or none to
+// whose guard is down for the fight's button, a fight in the dark with a stun for a button
+// (darkFightMove, stunPress), and a fight on a floor that falls with an anchor for a button: its
+// spokes, earth and water (anchorFightMove, anchorPress). Each says which way to go (a unit step, or none to
 // stand), or undefined when it has nothing to say. Nothing here touches the DOM or Node, so the
 // dev console can use it too, as it does tombsBot.
 import { type Sim, TICKS_PER_SECOND } from "../../src/game/core/Sim";
@@ -576,6 +577,13 @@ export function pressButton(sim: Sim, sloppy = false): void {
         }
         return;
     }
+    // One thrown down to hold the floor and bind (Anchor): its own read
+    if (sim.ability?.anchor) {
+        if (sees && anchorPress(sim)) {
+            sim.useAbility();
+        }
+        return;
+    }
     // One that lights braziers (Kindle): its own read
     if (sim.ability?.kindle) {
         if (sees && kindlePress(sim)) {
@@ -1025,4 +1033,210 @@ export function stunPress(sim: Sim): boolean {
     }
     const target = sim.abilityTarget();
     return target !== undefined && !sim.isStunned(target);
+}
+
+// ---- A floor that falls, and an anchor to hold it (Ocellus's fight) ----
+
+// Tiles kept clear of a strip's or a blast's edge, and how far ahead (s) a spoke's landing is read
+const FLOOR_CLEAR = 0.45;
+// How near the boss's middle an anchor's bind is tried from, inside its reach
+const ANCHOR_STAND = 0.6;
+// The ring kept from the boss, between his blows, for the crossbows to reach and his spokes
+// to be stepped between: from the pocket's inner edge to his spells' reach
+const KEEP_NEAR = 5;
+const KEEP_FAR = 8.5;
+// Where to look for a spot clear of everything: so many rings out, so many angles round
+const POCKET_RINGS = [0.5, 1, 1.5, 2, 2.6, 3.3, 4.2];
+const POCKET_TURNS = 24;
+
+// Whether a spot's on the floor and staying there: walkable, not falling or gone (MapDef.floor)
+function floorHolds(sim: Sim, x: number, y: number): boolean {
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    if (sim.grid.isSolid(tx, ty)) {
+        return false;
+    }
+    const floor = sim.floor;
+    if (!floor) {
+        return true;
+    }
+    const i = floor.index(tx, ty);
+    return i >= 0 && floor.layout.mask[i] === 1 && floor.dropWarnAt[i] === -1;
+}
+
+// Whether a spot's in what's coming: a spoke still to land (GroundHazard strip), a blast's circle
+// winding up, a wave's line; or off the floor that holds
+function ocellusDanger(sim: Sim, boss: Enemy, x: number, y: number, margin: number): boolean {
+    const radius = sim.player.radius;
+    if (!floorHolds(sim, x, y)) {
+        return true;
+    }
+    for (const hazard of sim.hazards) {
+        const strip = hazard.strip;
+        if (!strip || hazard.endTick === -1 || hazard.landTick < sim.tick) {
+            continue;
+        }
+        const along = (x - hazard.x) * strip.dirX + (y - hazard.y) * strip.dirY;
+        const side = Math.abs((x - hazard.x) * -strip.dirY + (y - hazard.y) * strip.dirX);
+        if (
+            along > -radius - margin &&
+            along < strip.length + radius &&
+            side < hazard.radius + radius + margin
+        ) {
+            return true;
+        }
+    }
+    const windup = boss.bossState?.windup;
+    if (windup?.attack.kind === "blast") {
+        const reach = (windup.attack.radius ?? 1) + radius + margin;
+        if (windup.targets.some((t) => Math.hypot(x - t.x, y - t.y) < reach)) {
+            return true;
+        }
+    }
+    if (windup?.attack.wave) {
+        const along = (x - boss.x) * windup.dirX + (y - boss.y) * windup.dirY;
+        const side = Math.abs((x - boss.x) * -windup.dirY + (y - boss.y) * windup.dirX);
+        if (along > 0 && side < (windup.attack.radius ?? 0.35) + radius + margin) {
+            return true;
+        }
+    }
+    for (const projectile of sim.enemyProjectiles) {
+        const speed = Math.max(0.001, Math.hypot(projectile.vx, projectile.vy));
+        const ux = projectile.vx / speed;
+        const uy = projectile.vy / speed;
+        const along = (x - projectile.x) * ux + (y - projectile.y) * uy;
+        const side = Math.abs((x - projectile.x) * -uy + (y - projectile.y) * ux);
+        if (along > -0.5 && side < projectile.radius + radius + margin) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether the straight walk from the player to a spot keeps on floor that holds
+function walkHolds(sim: Sim, x: number, y: number): boolean {
+    const player = sim.player;
+    const length = Math.hypot(x - player.x, y - player.y);
+    for (let d = 0.4; d < length; d += 0.4) {
+        const t = d / length;
+        if (!floorHolds(sim, player.x + (x - player.x) * t, player.y + (y - player.y) * t)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The nearest spot clear of everything coming, scored by the walk there and how far it is from
+// the ring wanted round the boss (from near to far of his middle)
+function clearSpot(
+    sim: Sim,
+    boss: Enemy,
+    near: number,
+    far: number,
+    margin = FLOOR_CLEAR,
+): Point | undefined {
+    const player = sim.player;
+    let best: Point | undefined;
+    let bestScore = Infinity;
+    for (const ring of POCKET_RINGS) {
+        for (let k = 0; k < POCKET_TURNS; k++) {
+            const angle = (k / POCKET_TURNS) * Math.PI * 2;
+            const x = player.x + Math.cos(angle) * ring;
+            const y = player.y + Math.sin(angle) * ring;
+            const away = Math.hypot(x - boss.x, y - boss.y);
+            const off = away < near ? near - away : away > far ? away - far : 0;
+            const score = ring + off * 2;
+            if (
+                score >= bestScore ||
+                away < boss.radius + player.radius + 0.3 ||
+                ocellusDanger(sim, boss, x, y, margin) ||
+                !walkHolds(sim, x, y)
+            ) {
+                continue;
+            }
+            best = { x, y };
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
+// A fight on a floor that falls, with an anchor for a button (FightAbilityDef.anchor: Ocellus's),
+// as a careful person plays it: off a spoke before it lands, to a pocket between them (near
+// enough him for the anchor's bind when it's ready), out of his earth's circle and off his
+// water's line, off a tile that's going; in to bind him when his guard's down and the anchor's
+// ready; otherwise in a ring round him the crossbows reach from, on floor that holds
+export function anchorFightMove(sim: Sim, boss: Enemy): Point | undefined {
+    const ability = sim.ability;
+    const anchor = ability?.anchor;
+    if (!ability || !anchor || boss.dead) {
+        return undefined;
+    }
+    const player = sim.player;
+    const towards = (x: number, y: number, close = 0.25): Point => {
+        const length = Math.max(0.001, Math.hypot(x - player.x, y - player.y));
+        return length < close
+            ? { x: 0, y: 0 }
+            : { x: (x - player.x) / length, y: (y - player.y) / length };
+    };
+    const ready = sim.abilitySecondsLeft() < 0.6;
+    const away = Math.hypot(player.x - boss.x, player.y - boss.y);
+    const stunned = sim.isStunned(boss);
+    const open = sim.isExposed(boss);
+    // His spokes coming: where they'll be, with the bind in mind if the anchor's ready
+    const spokes = sim.hazards.some((h) => h.strip && h.endTick !== -1 && h.landTick >= sim.tick);
+    const reach = (open ? (ability.openReach ?? ability.reach) : ability.reach) - ANCHOR_STAND;
+    const [near, far] = spokes && ready ? [3.3, reach] : [KEEP_NEAR, KEEP_FAR];
+    if (ocellusDanger(sim, boss, player.x, player.y, FLOOR_CLEAR)) {
+        const spot = clearSpot(sim, boss, near, far);
+        return spot ? towards(spot.x, spot.y) : undefined;
+    }
+    if (spokes) {
+        // Clear: into the bind's reach if it'll do, keeping clear
+        if (ready && away > reach) {
+            const spot = clearSpot(sim, boss, near, far, FLOOR_CLEAR + 0.2);
+            return spot ? towards(spot.x, spot.y) : { x: 0, y: 0 };
+        }
+        return { x: 0, y: 0 };
+    }
+    // His guard down and the anchor ready: in to bind him, if the way's clear
+    if (open && !stunned && ready && away > reach) {
+        const step = towards(boss.x, boss.y);
+        if (!ocellusDanger(sim, boss, player.x + step.x, player.y + step.y, FLOOR_CLEAR)) {
+            return step;
+        }
+    }
+    if (stunned) {
+        return { x: 0, y: 0 };
+    }
+    // The ring round him the crossbows reach from
+    if (away < KEEP_NEAR || away > KEEP_FAR) {
+        const spot = clearSpot(sim, boss, KEEP_NEAR, KEEP_FAR);
+        return spot ? towards(spot.x, spot.y) : undefined;
+    }
+    // In it: round him slowly, never onto a tile that's going
+    const sideX = -(player.y - boss.y) / away;
+    const sideY = (player.x - boss.x) / away;
+    const sign = Math.floor(sim.tick / (TICKS_PER_SECOND * 4)) % 2 === 0 ? 1 : -1;
+    const step = { x: sideX * sign * 0.6, y: sideY * sign * 0.6 };
+    if (ocellusDanger(sim, boss, player.x + step.x * 1.5, player.y + step.y * 1.5, FLOOR_CLEAR)) {
+        return { x: 0, y: 0 };
+    }
+    return step;
+}
+
+// The anchor (FightAbilityDef.anchor): thrown when it'd bind the boss (in its reach, more with his
+// guard down), or to hold the tile they're on as it starts to go
+export function anchorPress(sim: Sim): boolean {
+    if (!sim.ability?.anchor || sim.abilitySecondsLeft() !== 0) {
+        return false;
+    }
+    const target = sim.abilityTarget();
+    if (target && !sim.isStunned(target)) {
+        return true;
+    }
+    const floor = sim.floor;
+    const player = sim.player;
+    const i = floor ? floor.index(Math.floor(player.x), Math.floor(player.y)) : -1;
+    return i >= 0 && floor!.dropWarnAt[i] !== -1 && floor!.dropAt[i] > sim.tick;
 }

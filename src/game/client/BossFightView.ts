@@ -117,6 +117,33 @@ const HINT_ARROW_BOB = 10;
 export const OVERHEAD_SCALE = 1.5;
 export const OVERHEAD_GAP = 0.3;
 
+// A spoke's cracks (GroundPatternDef spokes): one this many tiles along it, from this far out,
+// turned this much more than its way (the crack's model lies along its own z)
+const SPOKE_CRACK_GAP = 5;
+const SPOKE_CRACK_FROM = 1.5;
+const SPOKE_CRACK_YAW = 0;
+// A thin line on the ground as the cache has it, under the top of the floor's tiles: lifted onto
+// them, and drawn bigger
+const SPOKE_CRACK_LIFT = 0.12;
+const SPOKE_CRACK_SCALE = 1.6;
+// The cracks are the floor's own stone breaking up, the colour of the Archive's tiles: lit from
+// inside with the void's purple as the spoke's lit, or they'd be lost on it
+const SPOKE_GLOW = 0xb070ff;
+const SPOKE_GLOW_STRENGTH = 0.55;
+// An anchor thrown down (FightAbilityDef.anchor): ticks it takes to come down and to sink away,
+// from how high and how deep (tiles), turned this way
+const ANCHOR_FALL_TICKS = 6;
+const ANCHOR_FALL_HEIGHT = 3;
+const ANCHOR_SINK = 1;
+const ANCHOR_YAW = 0;
+// The ring of floor it holds: this solid, its fill this, fading over its last seconds
+const HELD_ALPHA = 0.55;
+const HELD_FILL = 0.06;
+const HELD_FADE_SECONDS = 1;
+// Its chain: a link this many tiles apart, rising to this many tiles up at the boss
+const CHAIN_GAP = 0.8;
+const CHAIN_HEIGHT = 1.5;
+
 // A loc's rotation as the map turns it (a quarter turn west each), as an actor's yaw
 export function locYaw(rotation = 0): number {
     return (rotation & 3) * 512;
@@ -245,6 +272,95 @@ export class BossFightView {
         for (const hazard of sim.hazards) {
             this.drawHazard(actors, sim, hazard);
         }
+        this.drawAnchors(actors, sim, alpha);
+    }
+
+    // A spoke's cracks (GroundPatternDef spokes): its spot animation laid down it, end to end and
+    // turned along it, as plain as the strip under it, so the rose's spoke is seen to split
+    private drawSpoke(actors: ActorRenderer, sim: Sim, hazard: GroundHazard): void {
+        const strip = hazard.strip!;
+        const ground = hazard.attack.ground!;
+        const model =
+            ground.spotAnim !== undefined ? this.assets.get("spot:" + ground.spotAnim) : undefined;
+        if (!model) {
+            return;
+        }
+        const anim = model.anims[0];
+        const frame = anim.getFrame(sim.tick - hazard.startTick, true);
+        const yaw = yawFromVector(strip.dirX, strip.dirY) + SPOKE_CRACK_YAW;
+        for (let at = SPOKE_CRACK_FROM; at < strip.length; at += SPOKE_CRACK_GAP) {
+            const along = Math.min(at + SPOKE_CRACK_GAP / 2, strip.length - SPOKE_CRACK_GAP / 2);
+            const x = hazard.x + strip.dirX * along;
+            const y = hazard.y + strip.dirY * along;
+            const up = SPOKE_CRACK_LIFT;
+            actors.draw(model, anim, frame, x, this.ground(sim, x, y) - up, y, yaw, {
+                scale: SPOKE_CRACK_SCALE,
+                unlit: 1,
+                tint: SPOKE_GLOW,
+                flash: -SPOKE_GLOW_STRENGTH,
+            });
+        }
+    }
+
+    // Each anchor thrown down (FightAbilityDef.anchor): the loc where it landed, coming down into
+    // the floor and sinking back into it as it goes, and its chain to the boss it's caught, laid
+    // from one to the other while he's held
+    private drawAnchors(actors: ActorRenderer, sim: Sim, alpha: number): void {
+        const def = sim.ability?.anchor;
+        if (!def || sim.anchors.length === 0) {
+            return;
+        }
+        const model = this.assets.get("loc:" + def.locId);
+        const chain =
+            def.chainSpotAnim !== undefined
+                ? this.assets.get("spot:" + def.chainSpotAnim)
+                : undefined;
+        const now = sim.tick + alpha;
+        for (const anchor of sim.anchors) {
+            if (now >= anchor.until) {
+                continue;
+            }
+            if (model) {
+                // Down out of the air over its first ticks, and back into the floor over its last
+                const fall = clamp01((now - anchor.from) / ANCHOR_FALL_TICKS);
+                const sink = clamp01((anchor.until - now) / ANCHOR_FALL_TICKS);
+                const up = (1 - fall) * ANCHOR_FALL_HEIGHT - (1 - sink) * ANCHOR_SINK;
+                actors.draw(
+                    model,
+                    model.anims[0],
+                    0,
+                    anchor.x,
+                    this.ground(sim, anchor.x, anchor.y) - up,
+                    anchor.y,
+                    ANCHOR_YAW,
+                    { scale: 1 },
+                );
+            }
+            const bound = anchor.bound;
+            const boss = bound && sim.enemies.find((e) => e.uid === bound.uid && !e.dead);
+            if (!chain || !boss || now >= bound!.until) {
+                continue;
+            }
+            const bx = lerp(boss.prevX, boss.x, alpha);
+            const by = lerp(boss.prevY, boss.y, alpha);
+            const length = Math.hypot(bx - anchor.x, by - anchor.y);
+            if (length < 0.01) {
+                continue;
+            }
+            const dirX = (bx - anchor.x) / length;
+            const dirY = (by - anchor.y) / length;
+            const yaw = yawFromVector(dirX, dirY);
+            const anim = chain.anims[0];
+            const frame = anim.getFrame(sim.tick - anchor.from, true);
+            for (let at = CHAIN_GAP / 2; at < length - boss.radius * 0.5; at += CHAIN_GAP) {
+                const x = anchor.x + dirX * at;
+                const y = anchor.y + dirY * at;
+                const height = CHAIN_HEIGHT * (at / length);
+                actors.draw(chain, anim, frame, x, this.ground(sim, x, y) - height, y, yaw, {
+                    unlit: 1,
+                });
+            }
+        }
     }
 
     // Her real portals and spores, at the size of what they do: nothing else marks
@@ -252,6 +368,10 @@ export class BossFightView {
     private drawHazard(actors: ActorRenderer, sim: Sim, hazard: GroundHazard): void {
         // A checker's second colour isn't shown till the first lands
         if (sim.tick < hazard.startTick) {
+            return;
+        }
+        if (hazard.strip) {
+            this.drawSpoke(actors, sim, hazard);
             return;
         }
         const ground = hazard.attack.ground!;
@@ -631,7 +751,6 @@ export class BossFightView {
     // lands for the last of its windup: what's coming, and from where
     private drawFlights(actors: ActorRenderer, sim: Sim, alpha: number): void {
         const tick = sim.tick + alpha;
-        const flight = FLIGHT_SECONDS * TICKS_PER_SECOND;
         for (const enemy of sim.enemies) {
             const windup = enemy.bossState?.windup;
             const attack = windup?.attack;
@@ -645,6 +764,8 @@ export class BossFightView {
             }
             const model = this.assets.get("spot:" + attack.spotAnim);
             const left = windup.landTick - tick;
+            // Seen flying its own seconds (BossAttackDef.flight), or a moment at the end
+            const flight = (attack.flight ?? FLIGHT_SECONDS) * TICKS_PER_SECOND;
             if (!model || left > flight || left < 0) {
                 continue;
             }
@@ -815,6 +936,7 @@ export class BossFightView {
 
     drawGround(overlay: Overlay, sim: Sim, alpha: number, now: number, scale: number): void {
         this.drawSquareEdge(overlay, sim, scale);
+        this.drawHeld(overlay, sim, alpha, scale);
         this.fadeGaze(overlay, sim, now);
         this.drawReach(overlay, sim, alpha, scale);
         this.flashQuarters(overlay, sim, alpha);
@@ -852,6 +974,31 @@ export class BossFightView {
                 }
             }
             ctx.globalAlpha = 1;
+        }
+    }
+
+    // The floor an anchor holds (FightAbilityDef.anchor hold): a faint ring of Guthix's green round
+    // it, fading as it goes, so what it shields can be read. A colour overlay: the held tiles
+    // themselves look as they did.
+    private drawHeld(overlay: Overlay, sim: Sim, alpha: number, scale: number): void {
+        const hold = sim.ability?.anchor?.hold;
+        if (hold === undefined || sim.anchors.length === 0) {
+            return;
+        }
+        const ctx = overlay.ctx;
+        const now = sim.tick + alpha;
+        for (const anchor of sim.anchors) {
+            const left = (anchor.until - now) / TICKS_PER_SECOND;
+            if (left <= 0) {
+                continue;
+            }
+            const fade = Math.min(1, left / HELD_FADE_SECONDS);
+            this.traceCircle(overlay, sim, anchor.x, anchor.y, hold, 28);
+            ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+            ctx.strokeStyle = `rgba(140, 240, 120, ${HELD_ALPHA * fade})`;
+            ctx.stroke();
+            ctx.fillStyle = `rgba(140, 240, 120, ${HELD_FILL * fade})`;
+            ctx.fill();
         }
     }
 

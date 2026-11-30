@@ -290,6 +290,13 @@ lists it apart, and its page opens once a map it's on is beaten rather than when
   The bot needs to know a new one: both bots read a boss's shapes from
   `scripts/game/bossReads.ts` (`shelter`, `exposedBoss`, strips, wedges, walls and the rest), so
   a new shape's reader goes there.
+- A ground attack's `spokes` spots are strips out from the boss down set angles (Ocellus's
+  Rending Charge), one cast whose guard drops only if all miss, and `rends` cracks the floor's
+  tiles along them and drops cracked ones (`ArenaFloor.rend`); a blast's `floorAt: "landing"`
+  does its floor action where it lands. `FightAbilityDef.anchor` is a button thrown down that
+  holds the floor round it (`ArenaFloor.hold`) and binds the boss in reach. The bot reads them
+  in `anchorFightMove` (`bossReads.ts`). A floor laid in pieces (islands) is only kept from more
+  pieces (`ArenaFloor.splits`). Boss fights as data in `docs/DEVELOPMENT.md` has the rest.
 - A ground attack's `trail` spots land on where the player stood so many seconds ago (at most
   `TRAIL_SECONDS`, kept on each `Hero`): the Champion of Scabaras's path that bursts behind you.
 - An enemy with `echoes` (the Menaphite Akh's shadow) copies a boss's lunges: as that boss
