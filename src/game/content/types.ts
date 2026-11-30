@@ -2583,14 +2583,15 @@ export type MapDef = {
     // One boss fight and nothing else (Phosani's Nightmare): no waves, no
     // picks and no items, and its final boss rises as the run begins. Outside
     // the campaign's chain like a seasonal map, and open once requires (a map
-    // id) has been beaten; it can't be endless. Everyone plays character there,
+    // id) has been beaten, or from the start without one; it can't be endless. Everyone plays character there,
     // an adventurer made for the fight, whose starting weapon begins at
     // weaponLevel: that's the whole kit, and the fight's balanced to it.
     // strikeReach: tiles a strike (WeaponDef kind strike) finds its targets
     // within, when it isn't the usual 12 (the boss has to be close to be hit)
     // ability: the fight's own button (FightAbilityDef).
     fight?: {
-        requires: string;
+        // Open from the start when unset (Ocellus)
+        requires?: string;
         character: string;
         weaponLevel: number;
         strikeReach?: number;
