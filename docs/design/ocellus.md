@@ -497,6 +497,15 @@ What makes it hardest, and what keeps it fair:
 2,240), the attacks in section 7, an attack every 1.2 s. Tune hitpoints first by `GOD=1` to the
 length, then damage and warnings by the wins, as the Awakened were.
 
+**Phase 1's sanity pass** (steps 3 and 4, `MAP=ocellus META=max ARMOURY=max DODGE=1`, before any
+tuning, his later phases still phase 1's kit): `GOD=1` 2:48 on average over 20 seeds (2:41 to
+2:57), phase 1 about 48 s of it. The careful bot won 24 of 24, taking 21 of its 50 on average over
+the whole fight; reacting (`REACT=0.25`) 24 of 24, taking 64 (its hitpoints come back between
+hits); `ANCHOR=never` 24 of 24, 7 s slower. The reacting bot throws the Anchor 11 to 13 times a
+fight and binds him 6 to 9 times. Phase 1 alone is far too easy for section 9's targets, as
+expected: the hitpoints are set for a 5 to 6 minute fight, and the hard parts are phases 2 to 4.
+Every warning is tested against 7.5 (a reaction, then the step, clear).
+
 ### Hard mode
 
 Open once he's beaten, as the other fight maps' are: 1.3 times his hitpoints and damage, and his

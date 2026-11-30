@@ -1957,6 +1957,8 @@ function runOnce(characterId: string, seed: number, gauntlet?: GauntletFightOpti
     // How many of each walking swarm got to its boss (BossAttackDef summon.walkTo)
     const absorbed: number[] = [];
     const broken: string[] = [];
+    // A fight with an anchor for its button: how often it went, bound the boss, and his guard fell
+    const guards = { pressed: 0, binds: 0, downs: 0 };
     // Each of the shown boss's exhumes (BossDef.exhumes): how long, and how many were left
     const ordeals: { from: number; seconds?: number; left?: number }[] = [];
     let ordealLeft = 0;
@@ -2185,6 +2187,14 @@ function runOnce(characterId: string, seed: number, gauntlet?: GauntletFightOpti
             } else if (event.type === "bossGuard" && event.cause.endsWith(" (broken)")) {
                 // A channelled spell broken by the fight's button (BossAttackDef.channel)
                 broken.push(event.cause.slice(0, -" (broken)".length));
+            } else if (event.type === "bossGuard") {
+                guards.downs++;
+                // Stunned by the fight's button (an anchor's bind)
+                if (event.stunned && event.cause === sim.ability?.name) {
+                    guards.binds++;
+                }
+            } else if (event.type === "ability") {
+                guards.pressed++;
             }
         }
         while (recentHits.length > 0 && recentHits[0].tick < sim.tick - 30 * TICKS_PER_SECOND) {
@@ -2254,7 +2264,10 @@ function runOnce(characterId: string, seed: number, gauntlet?: GauntletFightOpti
             `  fight: ${(fightTicks / TICKS_PER_SECOND).toFixed(0)}s, ` +
                 (fight ? `phase ${fight.index + 1} ${fight.stage}, ` : "") +
                 `maxHp ${sim.player.maxHp}, armour ${sim.stats.armor}, ` +
-                `taken ${sim.damageTaken}, dps ${Math.round(sim.dps)}`,
+                `taken ${sim.damageTaken}, dps ${Math.round(sim.dps)}` +
+                (sim.ability?.anchor
+                    ? `, ${guards.pressed} anchors, ${guards.binds} binds, ${guards.downs} guard downs`
+                    : ""),
         );
         if (phaseTicks.length > 1 || sim.map.fight?.strikeReach !== undefined) {
             console.log(
