@@ -60,9 +60,48 @@ export const ARCHIVE_GATES = ARCHIVE_HEART.gates.map((pair) => ({
     island: { ...world(pair.island), mouth: world(pair.island.mouth) },
 }));
 
-// What the fight reads off it (BossIntroDef.atMiddle rises at the Heart)
+// Each diagonal's signs, east and north
+const CORNER_SIGNS: Record<ArchiveCorner, [number, number]> = {
+    ne: [1, 1],
+    nw: [-1, 1],
+    se: [1, -1],
+    sw: [-1, -1],
+};
+// A gate's mouth reaches this far either way along its face
+const GATE_HALF = 0.75;
+
+// Each pair of gates as portals (ArenaFeatures.gates): the rim's mouth where its tile meets the
+// gate, facing back over the platform, and the island's where its tile meets its gate, facing
+// into the island. Open from phase 2; shut while the island's floor is gone.
+export const ARCHIVE_PORTALS: NonNullable<ArenaFeatures["gates"]> = ARCHIVE_GATES.map((gate) => {
+    const [sx, sy] = CORNER_SIGNS[gate.corner];
+    const d = Math.SQRT1_2;
+    return {
+        a: {
+            x: gate.rim.mouth.x + 0.5 + sx * 0.5,
+            y: gate.rim.mouth.y + 0.5 + sy * 0.5,
+            nx: -sx * d,
+            ny: -sy * d,
+            half: GATE_HALF,
+        },
+        b: {
+            x: gate.island.mouth.x + 0.5 - sx * 0.5,
+            y: gate.island.mouth.y + 0.5 - sy * 0.5,
+            nx: sx * d,
+            ny: sy * d,
+            half: GATE_HALF,
+        },
+        island: `island_${gate.corner}`,
+        spotAnim: OCELLUS_SPOTS.rift,
+        passSpotAnim: OCELLUS_SPOTS.riftOpen,
+    };
+});
+
+// What the fight reads off it (BossIntroDef.atMiddle rises at the Heart, and the Blade stands
+// there in phase 2), and the gates
 export const ARCHIVE_HEART_FEATURES: ArenaFeatures = {
     rise: ARCHIVE_HEART_MIDDLE,
+    gates: ARCHIVE_PORTALS,
 };
 
 // Seconds a tile his earth lands on shakes before it falls
@@ -235,6 +274,8 @@ const EARTH: BossAttackDef = {
     cooldown: 0,
     range: 999,
     weight: 4,
+    // Phases 3 and 4 have phase 1's kit till theirs are built (the design's 13, steps 7 and 8)
+    phases: [1, 2, 3, 4],
     seq: OCELLUS_SEQS.projectile,
     windupSpotAnim: OCELLUS_SPOTS.earthCast,
     spotAnim: OCELLUS_SPOTS.earth,
@@ -264,6 +305,7 @@ const WATER: BossAttackDef = {
     impactSpotAnim: OCELLUS_SPOTS.waterImpact,
     speed: 16,
     radius: 0.4,
+    phases: [1, 3, 4],
     wave: { reach: 30 },
     push: { distance: 1.5, seconds: 0.25 },
 };
@@ -279,6 +321,7 @@ const KEEPERS_STEP: BossAttackDef = {
     cooldown: 6,
     range: 999,
     weight: 1.5,
+    phases: [1, 2, 3, 4],
     seq: OCELLUS_SEQS.teleportOut,
     castSpotAnim: OCELLUS_SPOTS.teleportOut,
     impactSpotAnim: OCELLUS_SPOTS.teleportIn,
@@ -299,6 +342,7 @@ const RENDING_CHARGE: BossAttackDef = {
     cooldown: 7,
     range: 999,
     weight: 1,
+    phases: [1, 3, 4],
     toMiddle: true,
     whileHp: { above: 0.85 },
     seq: OCELLUS_SEQS.charge,
@@ -354,6 +398,118 @@ const SEAL: BossAttackDef = {
     ground: { spots: [], radius: 0 },
 };
 
+// ---- Phase 2: the Blade (the design's 7.2) ----
+//
+// He's reached into the Heart and the Blade's come up out of it, but he can't lift it. It stands
+// there with its hand turning about it, cutting the platform in a line he needn't aim; he goes on
+// round the rim (Keeper's Step), opening rifts behind you that his bolts come out of, and the Blade
+// discharges a ring out across the floor. His volleys and your bolts charge the Blade, and full,
+// it throws him off. The gates to the islands are open: across the gap, out of the hand's reach,
+// but he devours an island you stay on.
+
+const HAND_DAMAGE = 7;
+const RIFT_DAMAGE = 6;
+const DISCHARGE_DAMAGE = 6;
+// The Heart's half width: the hand and the ring start at its edge, off the Blade
+const HEART_EDGE = 2.5;
+// Where the hand reaches (the platform's diagonal faces are 13.4 out)
+const HAND_REACH = 14;
+// Phase 2's tempo (its phase's): a pattern's windup is times it, and the rift's is to be 1.2 s
+const BLADE_TEMPO = 0.9;
+
+// The Hand: a line from the Heart's edge to the rim, turning 40 degrees a second all the time, 1.2
+// across (the design's 50 was hit three to nine times a fight by the careful bot). Its notch, 1.8
+// long, goes in and out between 5 and 10 tiles over 8 s: stood in it as the hand comes, it passes
+// over you. Near the Heart its middle moves slower than you (5.7 tiles out, it's at your 4 tiles a
+// second), so you can keep ahead of it there, or stand inside its start by the Blade; at the rim
+// (9.4 a second) it can't be outrun, only crossed by its notch, or left by a gate.
+const THE_HAND: BossAttackDef = {
+    name: "The Hand",
+    kind: "ground",
+    damage: HAND_DAMAGE,
+    windup: 0,
+    cooldown: 0,
+    range: 999,
+    weight: 0,
+    phases: [],
+    ground: { spots: [], radius: 0 },
+    hand: {
+        from: HEART_EDGE,
+        reach: HAND_REACH,
+        width: 1.2,
+        turn: 40,
+        interval: 1,
+        notch: { width: 1.8, near: 5, far: 10, period: 8 },
+    },
+};
+
+// Rift Volley: a rift opens behind him, turned to him, and its twin 5 to 6 tiles from you, behind
+// you and off to the Blade's side (115 to 135 degrees round from him: straight behind you it'd be
+// off the bottom of the screen, the camera leaning to him), turned to you; 1.2 s on, five of his
+// bolts come out of the twin at you, a quarter of a second apart, each aimed afresh, 0.4 round.
+// Keep moving across them (a sidestep of 0.75, 0.19 s). With the Blade at your back on that side,
+// between you and the twin, they stop on it and charge it three times what a bolt of yours does.
+// The rift stays 4 s after: your bolts fired into the twin from in front of it come out by him,
+// behind his guard, for half as much again.
+const RIFT_VOLLEY: BossAttackDef = {
+    name: "Rift Volley",
+    kind: "pattern",
+    damage: RIFT_DAMAGE,
+    windup: 1.2 / BLADE_TEMPO,
+    cooldown: 4.5,
+    range: 999,
+    weight: 3,
+    phases: [2],
+    spotAnim: OCELLUS_SPOTS.riftBolt,
+    pattern: {
+        shape: "spread",
+        count: 1,
+        volleys: 5,
+        interval: 0.25,
+        speed: 11,
+        range: 20,
+        radius: 0.4,
+        track: true,
+        arc: 0,
+        origin: "rift",
+        bright: 0.4,
+    },
+    rift: {
+        near: 2.4,
+        behind: [5, 6],
+        turn: [115, 135],
+        seconds: 4,
+        half: 0.9,
+        behindDamage: 1.5,
+        spotAnim: OCELLUS_SPOTS.rift,
+        openSpotAnim: OCELLUS_SPOTS.riftOpen,
+        closeSpotAnim: OCELLUS_SPOTS.riftClose,
+        // The gates' orange portal, his rifts' purple
+        tint: 0xb468ff,
+    },
+    message: "Keep moving across his bolts, then shoot back into the rift behind you!",
+};
+
+// Discharge: the Blade pulses for 1 s and a ring goes out from it, 1 thick, 6 tiles a second, to
+// past the rim, with four gaps 30 degrees wide: one where each hand will be as it goes and the
+// rest evenly round. Its way and its gaps are shown from the start. In a gap, or on an island,
+// it passes you by.
+const DISCHARGE: BossAttackDef = {
+    name: "Discharge",
+    kind: "ground",
+    damage: DISCHARGE_DAMAGE,
+    windup: 1,
+    cooldown: 5,
+    range: 999,
+    weight: 2,
+    phases: [2],
+    spotAnim: OCELLUS_SPOTS.discharge,
+    ground: { spots: [], radius: 0 },
+    discharge: { from: 1.1, to: HAND_REACH + 0.5, speed: 6, width: 1, gaps: 4, gapWidth: 30 },
+    message: "The Blade's ring: get into one of its gaps!",
+    impact: { shake: 0.2 },
+};
+
 const ATTACKS: BossAttackDef[] = [
     EARTH,
     WATER,
@@ -362,6 +518,9 @@ const ATTACKS: BossAttackDef[] = [
     RENDING_CHARGE_DIAGONAL,
     RENDING_CHARGES,
     SEAL,
+    THE_HAND,
+    RIFT_VOLLEY,
+    DISCHARGE,
 ];
 
 // The Anchor (MapDef.fight.ability): the Guthixian anchor thrown down where you stand, every 10 s,
@@ -395,6 +554,47 @@ export const OCELLUS_ANCHOR: FightAbilityDef = {
 // bar each, a pause of 2.4 s at each threshold. Only phase 1's kit is built: through the later
 // phases he keeps it, quicker by the phase, till their steps build theirs.
 export const OCELLUS_HITPOINTS = 16000;
+export const OCELLUS_BLADE_ID = "ocellus_blade";
+
+// The Blade's charge (EnemyDef.charge): your bolts give what they'd have hit for, his rift bolts
+// that stop on it three times a bolt of yours (the crossbows' about 35 with the shop's every
+// upgrade). Full, it throws him off: stunned 4 s, guard down, and 6% of his hitpoints. About two a
+// phase played well.
+const BLADE_FULL = 1500;
+const BLADE_BULLET = 105;
+
+// His forms (EnemyDef.looks): the Keeper, then reaching for the Blade, each with what it plays
+const KEEPER_SEQS = [
+    OCELLUS_SEQS.keeperIdle,
+    OCELLUS_SEQS.keeperWalk,
+    OCELLUS_SEQS.projectile,
+    OCELLUS_SEQS.charge,
+    OCELLUS_SEQS.expend,
+    OCELLUS_SEQS.teleportOut,
+    OCELLUS_SEQS.teleportIn,
+    OCELLUS_SEQS.transformation,
+    OCELLUS_SEQS.death,
+];
+const REACHING_SEQS = [
+    OCELLUS_SEQS.reachingIdle,
+    OCELLUS_SEQS.reachingTransform,
+    OCELLUS_SEQS.projectile,
+    OCELLUS_SEQS.teleportOut,
+    OCELLUS_SEQS.teleportIn,
+    OCELLUS_SEQS.expend,
+    OCELLUS_SEQS.death,
+];
+
+// An island stayed on 6 s starts to go, its shelves shedding debris, and goes 3 s later (the
+// design's 8): the gates are a way across, not somewhere to hide
+const ISLANDS_DEVOURED = {
+    groups: CORNERS.map((c) => `island_${c}`),
+    after: 6,
+    warn: EARTH_FALL,
+    spotAnim: OCELLUS_SPOTS.debris,
+    message: "He devours an island you stay on: don't linger!",
+};
+
 export const OCELLUS_ENEMIES: EnemyDef[] = [
     {
         id: OCELLUS_ID,
@@ -406,6 +606,8 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
         deathSeq: OCELLUS_SEQS.death,
         hp: OCELLUS_HITPOINTS,
         damage: 0,
+        looks: [OCELLUS_NPCS.keeper, OCELLUS_NPCS.reaching],
+        lookSeqs: [KEEPER_SEQS, REACHING_SEQS],
         // He keeps to the Heart and the rim, by his steps (phase 3's chase is to come)
         speed: 0,
         radius: 1.5,
@@ -471,10 +673,47 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                         until: 0.72,
                         status: "The Keeper",
                         opener: "The seal",
+                        look: {
+                            variant: 0,
+                            idleSeq: OCELLUS_SEQS.keeperIdle,
+                            walkSeq: OCELLUS_SEQS.keeperWalk,
+                        },
                     },
-                    // Phase 1's kit till theirs are built (the design's 13, steps 6 to 8)
-                    { until: 0.44, status: "The Blade", tempo: 0.9 },
-                    { until: 0.14, status: "Unbound", tempo: 0.85 },
+                    // He reaches into the Heart, and the Blade comes up out of it; the gates light
+                    {
+                        until: 0.44,
+                        status: "The Blade",
+                        tempo: BLADE_TEMPO,
+                        look: { variant: 1, idleSeq: OCELLUS_SEQS.reachingIdle },
+                        threshold: {
+                            seconds: 3.6,
+                            seq: OCELLUS_SEQS.reachingTransform,
+                            shout: "The Blade is mine to take!",
+                            spotAnim: OCELLUS_SPOTS.reachTransform,
+                            impact: { shake: 0.4 },
+                        },
+                        gates: true,
+                        stands: OCELLUS_BLADE_ID,
+                        hands: [
+                            { attack: "The Hand" },
+                            { attack: "The Hand", turn: 180, below: 0.55 },
+                        ],
+                        devours: ISLANDS_DEVOURED,
+                    },
+                    // Phase 1's kit till theirs are built (the design's 13, steps 7 and 8), the
+                    // gates still open
+                    {
+                        until: 0.14,
+                        status: "Unbound",
+                        tempo: 0.85,
+                        look: {
+                            variant: 0,
+                            idleSeq: OCELLUS_SEQS.keeperIdle,
+                            walkSeq: OCELLUS_SEQS.keeperWalk,
+                        },
+                        gates: true,
+                        devours: ISLANDS_DEVOURED,
+                    },
                     { status: "Ascension", tempo: 0.8 },
                 ],
                 threshold: {
@@ -488,6 +727,38 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                 shieldMessage: "",
                 blastMessage: "",
             },
+        },
+    },
+    // The Blade (16683), standing in the Heart through phase 2: it can't be hurt, only charged
+    {
+        id: OCELLUS_BLADE_ID,
+        name: "The Blade",
+        npcId: OCELLUS_NPCS.blade,
+        idleSeq: OCELLUS_SEQS.bladeIdle,
+        walkSeq: OCELLUS_SEQS.bladeIdle,
+        attackSeq: -1,
+        deathSeq: -1,
+        hp: 1,
+        damage: 0,
+        speed: 0,
+        radius: 0.8,
+        xp: 0,
+        knockbackResist: 1,
+        stationary: true,
+        solid: true,
+        sounds: { attack: -1, hit: -1, death: -1 },
+        // Up out of the Heart in its root fire
+        spawnSpotAnim: OCELLUS_SPOTS.rootFire,
+        charge: {
+            full: BLADE_FULL,
+            bullet: BLADE_BULLET,
+            share: 0.06,
+            stun: 4,
+            fling: 3,
+            shout: "It is mine!",
+            spotAnim: OCELLUS_SPOTS.rootFire,
+            message: "The Blade refuses him!",
+            seq: OCELLUS_SEQS.expend,
         },
     },
 ];

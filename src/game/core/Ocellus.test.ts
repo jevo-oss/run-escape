@@ -5,7 +5,9 @@ import {
     ARCHIVE_HEART_FLOOR,
     ARCHIVE_HEART_MIDDLE,
     ARCHIVE_HEART_SPAWN,
+    ARCHIVE_PORTALS,
     OCELLUS_ANCHOR,
+    OCELLUS_BLADE_ID,
     OCELLUS_HITPOINTS,
     OCELLUS_START_DISTANCE,
 } from "../content/archiveHeart";
@@ -32,7 +34,9 @@ import {
 } from "../scaperune/maps/archiveHeart";
 import { BuildContext } from "../scaperune/recipe";
 import { Sim, TICKS_PER_SECOND } from "./Sim";
-import { Enemy } from "./entities";
+import { Enemy, Projectile } from "./entities";
+import { TYPE_PILLAR } from "./floorLayout";
+import { mouthFront } from "./portals";
 import { createSave, isMapUnlocked } from "./save";
 import { SOLID_FLAGS } from "./world/ArenaGrid";
 import { makeGrid } from "./world/testGrid";
@@ -593,3 +597,507 @@ describe("the Anchor", () => {
         expect(sim.isExposed(boss)).toBe(true);
     });
 });
+
+// ---- Portals and phase 2 ----
+
+// Brought down to a phase's threshold and through it (its pause over), quiet after
+function toPhase(sim: Sim, boss: Enemy, phase: number): void {
+    const until = ocellus().boss!.phases!.phases[phase - 2].until!;
+    boss.hp = Math.round(boss.maxHp * until) + 1;
+    sim.damageEnemy(boss, 50, 0, boss.x, boss.y, 0);
+    expect(boss.bossState!.phase!.index).toBe(phase - 1);
+    const pause = boss.bossState!.phase!.pauseEnd!;
+    run(sim, (pause - sim.tick) / TICKS_PER_SECOND + 0.05);
+    quiet(sim, boss);
+    sim.projectiles.length = 0;
+}
+
+function blade(sim: Sim): Enemy | undefined {
+    return sim.enemies.find((e) => e.def.id === OCELLUS_BLADE_ID && !e.dead);
+}
+
+// Pressing into a mouth from just in front of it, for a tick
+function walkInto(sim: Sim, mouth: { x: number; y: number; nx: number; ny: number }): void {
+    place(sim, mouth.x + mouth.nx * 0.55, mouth.y + mouth.ny * 0.55);
+    run(sim, 0.04, -mouth.nx, -mouth.ny);
+}
+
+describe("the gates", () => {
+    const gate = ARCHIVE_PORTALS[0];
+
+    test("are shut in phase 1: walking at one, you stay on the rim", () => {
+        const sim = createSim();
+        startFight(sim);
+        walkInto(sim, gate.a);
+        run(sim, 0.3, -gate.a.nx, -gate.a.ny);
+        expect(Math.hypot(sim.player.x - gate.a.x, sim.player.y - gate.a.y)).toBeLessThan(1);
+        expect(sim.portalsTaken).toBe(0);
+    });
+
+    test("in phase 2, the rim's takes you to its island, untouchable a moment, and back", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        expect(sim.portals.filter((p) => p.kind === "gate")).toHaveLength(4);
+        walkInto(sim, gate.a);
+        expect(sim.portalsTaken).toBe(1);
+        // Out on the island's mouth tile, in front of its gate
+        const island = sim.floor!.layout.groups.get(gate.island!)!;
+        expect(island).toContain(tileOf(sim, sim.player.x, sim.player.y));
+        expect(Math.hypot(sim.player.x - gate.b.x, sim.player.y - gate.b.y)).toBeLessThan(0.95);
+        // Untouchable for 0.4 s: a boss's hit doesn't land
+        const hp = sim.player.hp;
+        sim["bossHit"](boss.def.id, boss, attackNamed("Earth"), 5);
+        expect(sim.player.hp).toBe(hp);
+        run(sim, 0.45);
+        sim["bossHit"](boss.def.id, boss, attackNamed("Earth"), 5);
+        expect(sim.player.hp).toBeLessThan(hp);
+        // Not taken back the moment you turn round, but after 1.5 s
+        walkInto(sim, gate.b);
+        expect(sim.portalsTaken).toBe(1);
+        run(sim, 1.1);
+        walkInto(sim, gate.b);
+        expect(sim.portalsTaken).toBe(2);
+        expect(Math.hypot(sim.player.x - gate.a.x, sim.player.y - gate.a.y)).toBeLessThan(0.95);
+    });
+
+    test("walking past one along the rim doesn't take you", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        // Along its face, through its mouth tile's middle
+        const sideX = -gate.a.ny;
+        const sideY = gate.a.nx;
+        place(
+            sim,
+            gate.a.x + gate.a.nx * 0.75 - sideX * 2,
+            gate.a.y + gate.a.ny * 0.75 - sideY * 2,
+        );
+        run(sim, 1, sideX, sideY);
+        expect(sim.portalsTaken).toBe(0);
+    });
+
+    test("is shut while its island's floor is gone", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        sim.floorAct({ kind: "drop", group: gate.island! });
+        run(sim, 3.5);
+        walkInto(sim, gate.a);
+        expect(sim.portalsTaken).toBe(0);
+    });
+
+    test("a bolt of yours crossing one comes out of its twin once, the same way on", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        const speed = 0.36;
+        const bolt = {
+            x: gate.a.x + gate.a.nx * 0.1,
+            y: gate.a.y + gate.a.ny * 0.1,
+            prevX: gate.a.x + gate.a.nx * 0.3,
+            prevY: gate.a.y + gate.a.ny * 0.3,
+            vx: -gate.a.nx * speed,
+            vy: -gate.a.ny * speed,
+            life: 5,
+            yaw: 0,
+        } as Projectile;
+        bolt.x = gate.a.x - gate.a.nx * 0.1;
+        bolt.y = gate.a.y - gate.a.ny * 0.1;
+        sim["boltThroughPortal"](bolt);
+        expect(bolt.through).toBeDefined();
+        expect(mouthFront(gate.b, bolt.x, bolt.y)).toBeCloseTo(0.1, 5);
+        expect(bolt.vx * gate.b.nx + bolt.vy * gate.b.ny).toBeCloseTo(speed, 5);
+        expect(bolt.life).toBeGreaterThan(5);
+        // And not back through again: stepProjectiles asks only of a bolt that hasn't been
+        expect(sim.projectiles.every((p) => p.through === undefined)).toBe(true);
+    });
+
+    test("a bolt or a boss's bullet crossing one comes out of its twin, the same way on", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        // A bullet of his, out from the platform into the rim's gate
+        const source = sim["bulletSourceFor"](boss, attackNamed("Rift Volley"));
+        const start = { x: gate.a.x + gate.a.nx * 1, y: gate.a.y + gate.a.ny * 1 };
+        const speed = 0.2;
+        sim.bullets.add(
+            start.x,
+            start.y,
+            -gate.a.nx * speed,
+            -gate.a.ny * speed,
+            0,
+            0.3,
+            1,
+            100,
+            source,
+            sim.tick,
+        );
+        sim["boltsOnBosses"] = () => {};
+        for (let i = 0; i < 8; i++) {
+            sim.bullets.step([]);
+            sim["bulletsThroughPortals"]();
+        }
+        const slot = sim.bullets.order[0];
+        expect(sim.bullets.through[slot]).toBe(1);
+        // In front of the island's gate, going on into the island
+        expect(
+            (sim.bullets.x[slot] - gate.b.x) * gate.b.nx +
+                (sim.bullets.y[slot] - gate.b.y) * gate.b.ny,
+        ).toBeGreaterThan(0);
+        expect(sim.bullets.vx[slot] * gate.b.nx + sim.bullets.vy[slot] * gate.b.ny).toBeCloseTo(
+            speed,
+            5,
+        );
+    });
+});
+
+describe("Ocellus, phase 2", () => {
+    test("he reaches into the Heart: his reaching form, the Blade stood there, the gates open", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        expect(boss.variant).toBe(0);
+        boss.hp = Math.round(boss.maxHp * 0.72) + 1;
+        sim.damageEnemy(boss, 50, 0, boss.x, boss.y, 0);
+        expect(boss.variant).toBe(1);
+        expect(boss.attackSeq).toBe(ocellus().boss!.phases!.phases[1].threshold!.seq);
+        const stood = blade(sim)!;
+        expect([stood.x, stood.y]).toEqual([M.x, M.y]);
+        // Beside it
+        expect(Math.hypot(boss.x - M.x, boss.y - M.y)).toBeCloseTo(
+            stood.radius + boss.radius + 0.4,
+            5,
+        );
+        // Its hand's there from the threshold's end, not before
+        expect(sim.hands).toHaveLength(1);
+        expect(sim.hands[0].startTick).toBe(boss.bossState!.phase!.pauseEnd);
+    });
+
+    test("his kit by phase: phase 2's own, none of phase 1's charges; none of it in phase 1", () => {
+        const sim = createSim(7);
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        boss.attackCooldown = 0;
+        sim.player.invulnerable = 1e9;
+        const seen = new Set<string>();
+        for (let i = 0; i < 70 * TICKS_PER_SECOND; i++) {
+            sim.player.hp = sim.player.maxHp;
+            boss.hp = Math.max(boss.hp, boss.maxHp * 0.6);
+            sim.step(Math.cos(i / 90) * 0.5, Math.sin(i / 90) * 0.5);
+            const name = boss.bossState?.windup?.attack.name;
+            if (name) {
+                seen.add(name);
+            }
+        }
+        expect([...seen].sort()).toEqual(["Discharge", "Earth", "Keeper's Step", "Rift Volley"]);
+        for (const name of ["Rift Volley", "Discharge"]) {
+            expect(attackNamed(name).phases).toEqual([2]);
+        }
+    });
+
+    test("the Hand turns 40 degrees a second from the Heart's edge to the rim, 7 once a second", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        const hand = sim.hands[0];
+        const a0 = sim.handAngle(hand);
+        run(sim, 1);
+        expect(sim.handAngle(hand) - a0).toBeCloseTo(TURN, 3);
+        // Stood on its line, out of its notch, ahead of it: hit as it comes, once a second
+        const angle = sim.handAngle(hand) + 0.3;
+        const notch = sim.handNotch(hand, sim.tick + 6);
+        const r = notch > 7.5 ? 3.5 : 11.5;
+        const at = from(r, angle);
+        place(sim, at.x, at.y);
+        const hp = sim.player.hp;
+        run(sim, 0.2);
+        expect(hp - sim.player.hp).toBe(attackNamed("The Hand").damage);
+        const after = sim.player.hp;
+        run(sim, 0.5);
+        expect(sim.player.hp).toBe(after);
+    });
+
+    test("its notch passes over you; inside the Heart's edge it never reaches", () => {
+        for (const where of ["notch", "heart"] as const) {
+            const sim = createSim();
+            const boss = startFight(sim);
+            toPhase(sim, boss, 2);
+            const hand = sim.hands[0];
+            // A spot a quarter turn ahead of it
+            const angle = sim.handAngle(hand) + Math.PI / 2;
+            const ticks = Math.round((Math.PI / 2 / TURN) * TICKS_PER_SECOND);
+            const notch = sim.handNotch(hand, sim.tick + ticks);
+            const at = from(where === "notch" ? notch : 1.1 + 0.36, angle);
+            place(sim, at.x, at.y);
+            expect([where, hitBy(sim, 2.6)]).toEqual([where, false]);
+        }
+    });
+
+    test("near the Heart its middle moves slower than you: you can keep ahead of it", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        const hand = sim.hands[0];
+        const radius = 3.3;
+        let angle = sim.handAngle(hand) + 0.4;
+        let hit = false;
+        for (let i = 0; i < 6 * TICKS_PER_SECOND; i++) {
+            // Round the Heart ahead of it, at the Archivist's pace
+            const at = from(radius, angle);
+            const before = sim.player.hp;
+            place(sim, at.x, at.y);
+            sim.step(0, 0);
+            hit ||= sim.player.hp < before;
+            angle += 3.9 / radius / TICKS_PER_SECOND;
+        }
+        expect(hit).toBe(false);
+        // Its middle there is slower than the Archivist
+        expect(radius * TURN).toBeLessThan(4);
+    });
+
+    test("a second hand opposite from 55%", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        expect(sim.hands).toHaveLength(1);
+        boss.hp = Math.round(boss.maxHp * 0.55);
+        run(sim, 0.1);
+        expect(sim.hands).toHaveLength(2);
+        const [one, two] = sim.hands;
+        const apart = Math.abs(sim.handAngle(two) - sim.handAngle(one)) % (Math.PI * 2);
+        expect(apart).toBeCloseTo(Math.PI, 3);
+    });
+
+    test("Rift Volley: a rift behind him, its twin behind you; five bolts out of it at you", () => {
+        const volley = attackNamed("Rift Volley");
+        // Its warning in phase 2 (a pattern's windup goes by its phase's tempo), a reaction and a
+        // sidestep clear
+        const tempo = ocellus().boss!.phases!.phases[1].tempo!;
+        const warning = volley.windup * tempo;
+        expect(warning).toBeCloseTo(1.2, 5);
+        expect(warning - (volley.pattern!.radius + 0.35) / 4).toBeGreaterThanOrEqual(REACT);
+        for (const [react, hit] of [
+            [Infinity, true],
+            [REACT, false],
+        ] as const) {
+            const sim = createSim();
+            const boss = startFight(sim);
+            toPhase(sim, boss, 2);
+            hidehands(sim);
+            const spot = from(4, -Math.PI / 2);
+            place(sim, spot.x, spot.y);
+            use(sim, boss, "Rift Volley");
+            const rift = sim.portals.find((p) => p.kind === "rift")!;
+            // By him, behind him, turned to him; the twin behind you, turned to you
+            const toYou = Math.atan2(sim.player.y - boss.y, sim.player.x - boss.x);
+            expect(Math.atan2(rift.a.ny, rift.a.nx)).toBeCloseTo(toYou, 3);
+            expect(Math.hypot(rift.a.x - boss.x, rift.a.y - boss.y)).toBeCloseTo(2.4, 3);
+            const behind = Math.hypot(rift.b.x - sim.player.x, rift.b.y - sim.player.y);
+            expect(behind).toBeGreaterThan(3.9);
+            expect(behind).toBeLessThanOrEqual(8);
+            const stood = react === Infinity ? 3 : react;
+            let got = hitBy(sim, stood);
+            // Across their way, and keeping on
+            got = hitBy(sim, Math.max(0, 3 - stood), 1, 0) || got;
+            expect([react, got]).toEqual([react, hit]);
+        }
+    });
+
+    test("its bolts stop on the Blade between you and the twin, charging it three times a bolt", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        hidehands(sim);
+        // He's on the rim to the north; you with the Blade at your back, 3 tiles off, 125 degrees
+        // round from him: the twin opens past it, on its side
+        boss.x = boss.prevX = M.x;
+        boss.y = boss.prevY = M.y + 10.5;
+        const back = Math.PI / 2 + (125 * Math.PI) / 180;
+        place(sim, M.x - Math.cos(back) * 3, M.y - Math.sin(back) * 3);
+        sim.player.invulnerable = 1e9;
+        use(sim, boss, "Rift Volley");
+        run(sim, 0.1);
+        const rift = sim.portals.find((p) => p.kind === "rift")!;
+        const twin = Math.hypot(rift.b.x - M.x, rift.b.y - M.y);
+        expect(twin).toBeLessThan(3.5);
+        expect(Math.hypot(rift.b.x - sim.player.x, rift.b.y - sim.player.y)).toBeGreaterThan(4.9);
+        const stood = blade(sim)!;
+        stood.charge = 0;
+        run(sim, 2.6);
+        expect(stood.charge).toBe(5 * stood.def.charge!.bullet);
+    });
+
+    test("your bolts into the twin come out by him, behind his guard: half as much again", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        hidehands(sim);
+        boss.x = boss.prevX = M.x + 10;
+        boss.y = boss.prevY = M.y;
+        place(sim, M.x + 3, M.y + 4);
+        sim.player.invulnerable = 1e9;
+        use(sim, boss, "Rift Volley");
+        run(sim, 2.6);
+        const rift = sim.portals.find((p) => p.kind === "rift")!;
+        // Stepped in front of the twin, shooting: every bolt goes in, and out by him
+        place(sim, rift.b.x + rift.b.nx * 2, rift.b.y + rift.b.ny * 2);
+        sim.weapons.push(...createSim().weapons);
+        const hits: number[] = [];
+        for (let i = 0; i < 2.4 * TICKS_PER_SECOND; i++) {
+            sim.step(0, 0);
+            for (const event of sim.takeEvents()) {
+                if (event.type === "damage" && event.enemyUid === boss.uid && event.amount > 0) {
+                    hits.push(event.amount);
+                }
+            }
+        }
+        expect(sim.boltsThroughRifts).toBeGreaterThanOrEqual(2);
+        expect(hits.length).toBeGreaterThanOrEqual(2);
+        // Half as much again as a bolt straight at him (23, give or take its 15%)
+        const bolt = getWeapon(ASCENSION_CROSSBOWS_ID).levels[4].damage;
+        for (const hit of hits) {
+            expect(hit).toBeGreaterThanOrEqual(Math.floor(bolt * 1.5 * 0.85));
+        }
+    });
+
+    test("the Blade: charged by your bolts, never aimed at while he's in reach", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        hidehands(sim);
+        const stood = blade(sim)!;
+        // South of it, him north of it: your bolts go through it to him
+        boss.x = boss.prevX = M.x;
+        boss.y = boss.prevY = M.y + 3;
+        place(sim, M.x, M.y - 5);
+        sim.player.invulnerable = 1e9;
+        sim.weapons.push(...createSim().weapons);
+        const hp = boss.hp;
+        run(sim, 3);
+        expect(stood.charge).toBeGreaterThan(0);
+        expect(boss.hp).toBeLessThan(hp);
+        expect(sim.projectiles.every((p) => p.targetUid !== stood.uid)).toBe(true);
+        expect(stood.hp).toBe(stood.maxHp);
+    });
+
+    test("full, it throws him off: stunned 4 s, his guard down, 6% of his hitpoints", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        hidehands(sim);
+        const stood = blade(sim)!;
+        boss.x = boss.prevX = M.x + 10;
+        boss.y = boss.prevY = M.y;
+        // Not doubled by the guard it drops
+        const hp = boss.hp;
+        stood.charge = stood.def.charge!.full - 1;
+        sim["chargeUp"](stood, 10);
+        run(sim, 0.05);
+        expect(sim.refusals).toBe(1);
+        expect(stood.charge).toBe(0);
+        const share = boss.maxHp * stood.def.charge!.share;
+        expect(hp - boss.hp).toBeGreaterThan(share * 0.84);
+        expect(hp - boss.hp).toBeLessThan(share * 1.16);
+        expect(sim.isStunned(boss)).toBe(true);
+        expect(sim.isExposed(boss)).toBe(true);
+        // Thrown off it, east, the way he came from
+        run(sim, 1);
+        expect(boss.x - M.x).toBeGreaterThan(stood.radius + boss.radius + 2.5);
+        run(sim, 3.1);
+        expect(sim.isStunned(boss)).toBe(false);
+    });
+
+    test("Discharge: a ring out from the Blade; its gaps, one where the hand is, pass you by", () => {
+        const discharge = attackNamed("Discharge");
+        for (const where of ["gap", "ring", "island"] as const) {
+            const sim = createSim();
+            const boss = startFight(sim);
+            toPhase(sim, boss, 2);
+            hidehands(sim, false);
+            use(sim, boss, "Discharge");
+            const gaps = boss.bossState!.windup!.gaps!;
+            expect(gaps).toHaveLength(4);
+            // One where the hand will be as it goes
+            const land = boss.bossState!.windup!.landTick;
+            expect(gaps[0]).toBeCloseTo(sim.handAngle(sim.hands[0], land), 5);
+            const angle = where === "gap" ? gaps[1] : gaps[1] + Math.PI / 4;
+            const at =
+                where === "island"
+                    ? { x: ARCHIVE_PORTALS[0].b.x + 2, y: ARCHIVE_PORTALS[0].b.y + 2 }
+                    : from(8, angle);
+            place(sim, at.x, at.y);
+            sim.hands = [];
+            expect([where, hitBy(sim, 3.5)]).toEqual([where, where === "ring"]);
+        }
+        expect(discharge.windup).toBe(1);
+    });
+
+    test("Discharge's warning: from anywhere on the platform, a gap's reached in time", () => {
+        const def = attackNamed("Discharge");
+        const ring = def.discharge!;
+        const gaps = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2 + 0.3);
+        const half = (ring.gapWidth * Math.PI) / 360;
+        let worst = Infinity;
+        for (let r = 2; r <= 13.4; r += 0.2) {
+            for (let a = 0; a < Math.PI * 2; a += 0.05) {
+                // Till the ring's there (its inner edge, less your radius), after a reaction
+                const arrives = def.windup + (r - 0.35 - ring.width / 2 - ring.from) / ring.speed;
+                const off = Math.min(
+                    ...gaps.map((g) =>
+                        Math.abs(
+                            ((((a - g) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI,
+                        ),
+                    ),
+                );
+                // Into the gap far enough to be wholly in it, along the arc
+                const need = Math.max(0, off - half + Math.asin(0.35 / r)) * r;
+                worst = Math.min(worst, arrives - REACT - need / 4);
+            }
+        }
+        expect(worst).toBeGreaterThanOrEqual(0);
+    });
+
+    test("an island you stay on 6 s starts to go, and goes 3 s later; leave in time and it stays", () => {
+        for (const stay of [7, 4]) {
+            const sim = createSim();
+            const boss = startFight(sim);
+            toPhase(sim, boss, 2);
+            hidehands(sim);
+            const gate = ARCHIVE_PORTALS[0];
+            walkInto(sim, gate.a);
+            const island = sim.floor!.layout.groups.get(gate.island!)!;
+            run(sim, stay);
+            if (stay < 6) {
+                place(sim, gate.a.x + gate.a.nx * 1.5, gate.a.y + gate.a.ny * 1.5);
+            }
+            run(sim, 3.5);
+            const floor = sim.floor!;
+            const gone = island.every(
+                (i) => floor.layout.type[i] === TYPE_PILLAR || floor.isGone(i, sim.tick),
+            );
+            expect([stay, gone]).toEqual([stay, stay >= 6]);
+        }
+    });
+
+    test("the Blade goes as phase 3 begins, with its hands; the gates stay open", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        expect(blade(sim)).toBeDefined();
+        toPhase(sim, boss, 3);
+        expect(blade(sim)).toBeUndefined();
+        expect(sim.hands).toHaveLength(0);
+        expect(sim.portals.filter((p) => p.kind === "gate")).toHaveLength(4);
+        expect(boss.variant).toBe(0);
+    });
+});
+
+// The hand's turn, radians a second
+const TURN = (attackNamed("The Hand").hand!.turn * Math.PI) / 180;
+
+// Its hands put where they won't reach the spots a test stands on: turned on from now, far round
+function hidehands(sim: Sim, away = true): void {
+    if (away) {
+        sim.hands = [];
+    }
+}

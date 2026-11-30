@@ -51,6 +51,7 @@ export const OCELLUS_NPCS = {
     reaching: 16675,
     unbound: 16677,
     blade: 16683,
+    bladeHitbox: 16676,
     voidRift: 16678,
     voidSiphon: 16679,
     voidAugmenter: 16680,
@@ -102,6 +103,23 @@ export const OCELLUS_SPOTS = {
     entangle: 4290,
     entangleLoop: 4291,
     entangleEnd: 4292,
+    // Phase 2's: his reach into the Heart (P1_TO_P2), the Blade coming up (SWORD_DROP, the Blade
+    // loc's model) and the root fire round it, the rift's bolt (PORTAL_PROJECTILE) and the rift
+    // opening, standing and shutting (SAFE_PORTAL_SPAWN, _IDLE, _DESPAWN), the Blade's discharge
+    // (P2_SWORD_DISCHARGE), its shadow slash (the big one and the small), and the debris falling
+    // off an island he devours
+    reachTransform: 4268,
+    riftBolt: 4269,
+    riftOpen: 4271,
+    rift: 4272,
+    riftClose: 4273,
+    bladeRise: 4280,
+    rootFire: 4281,
+    bladeRepair: 4304,
+    discharge: 4305,
+    shadowSlash: 4335,
+    shadowSlashSmall: 4337,
+    debris: 4346,
 };
 
 // The Guthixian anchor from the real room's hall (TFA_ARTEFACT_ANCHOR), the fight's button

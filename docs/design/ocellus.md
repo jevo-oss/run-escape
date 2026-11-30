@@ -358,6 +358,66 @@ back into.
 0.4 s untouchable as you go. The hand can't reach the islands, so a gate is the way across the
 hand when it's against you. But he devours an island you stay on (section 8).
 
+**Built as** (steps 5 and 6, 2026-11-30), `content/archiveHeart.ts` (`ARCHIVE_PORTALS`,
+`OCELLUS_ENEMIES`), `core/portals.ts` and `Sim.ts` (Portals, a phase's hands and discharges),
+tested in `core/Ocellus.test.ts`:
+
+- **The threshold** (`BossPhasesDef.phases[i].threshold`, a phase's own changes to the fight's):
+  3.6 s, his transformation (14837) on his reaching form (16675, `EnemyDef.looks` and `lookSeqs`,
+  each form baking only its own seqs; `phases[i].look` switches it and its idle). He comes to the
+  Blade's side, the side you're on, so the camera has him; the Blade (16683, idle 14946) stands in
+  the Heart's middle from the threshold's start, up out of its root fire (4281); the gates open.
+- **He fights from the rim, not beside the Blade.** His reaching form has no walk or cast of its
+  own, so he keeps Keeper's Step round the rim (its spot animations only) and casts from there.
+  That's what makes the Blade's line work: stood between him and the Blade, his volleys' rifts
+  open past it. Beside the Blade, the Blade could never be between you and a twin behind you.
+- **The Hand** is new (`BossAttackDef.hand`, `BossPhasesDef` `hands`, `Sim.hands`): Phosani's
+  sweep is bullets in volleys that turn between them, which would leave gaps along a line that's
+  meant to be there all the time, and a line of bullets standing in the air every tick costs more
+  than a segment test. A line 1.2 across from the Heart's edge (2.5) to 14 out, turning 50 degrees
+  a second, 7 once a second to whoever's across it. **Its notch moves** (5 to 10 tiles out and
+  back over 8 s), not fixed at 6-7.5: fixed, the ring it sweeps would be a place to stand all
+  phase. Drawn as a strip on the floor, hot pink with a pale edge, the notch left out (the
+  warning that never goes). The cache's shadow slashes didn't do, looked at in the game: the big
+  one (4335) is a dark cloud of 3,193 triangles, lost on the floor and four a hand would be half a
+  phone's budget; the small ones (4336 to 4338) don't show at its size. Its scars aren't built. Two hands from 55%, opposite.
+- **Rift Volley** (`BossAttackDef.rift`, a pattern with `origin: "rift"`): the rift by him 2.4
+  behind him, turned to him; **its twin 5 to 6 tiles from you, 115 to 135 degrees round from him,
+  on the Blade's side**, not 6-8 straight behind you: the camera leans to him, so straight behind
+  you was off the bottom of the screen. Then five bolts (4269) out of the twin, 0.25 s apart, each
+  aimed afresh, 1.2 s after it opens (its windup is 1.2 over phase 2's tempo). The rift stays 4 s
+  after; the orange safe portal (4271 to 4273) is its look (see the gates).
+- **Bolts back through a rift**: a crossbow bolt fired at him from within 6 tiles in front of the
+  twin is aimed into it (`Projectile.via`), comes out of the rift by him and steers on to him, for
+  1.5 times its damage (`behindDamage`). A rift's one way for bolts (into the twin), so a bolt
+  can't come round again; his own bullets never go back through their own rift.
+- **The Blade** (`EnemyDef.charge`, stood by `phases[i].stands`): it's hit, not hurt; crossbow
+  bolts pierce it, so shooting him through it charges it too. Your bolts give what they'd have
+  hit for; each of his bolts that reaches it stops there and gives 105 (three of your bolts).
+  Full at 1,500: he's put beside it, thrown 3 tiles off (`flung`), stunned 4 s with his guard down
+  (whatever his stun grace), and hit for 6% of his hitpoints, not doubled. Aimed at only when
+  nothing else is in reach. Its charge is a bar of its own under his (`BossView.fight.charge`).
+- **Discharge** (`BossAttackDef.discharge`): the Blade pulses (4305) for 1 s while the floor it'll
+  pass over fills red and its gaps stay clear; then a ring 1 thick goes out from the Blade's edge
+  at 6 tiles a second to past the rim. **Four gaps, 30 degrees each**: one where the hand will be
+  as it goes and the rest evenly round. With only the hands' gaps a person across the platform
+  had no way out of it (tested: from anywhere on the platform a gap is reached after a reaction).
+  The Heart isn't a refuge (the ring starts at the Blade); the islands are out of its way.
+- **The gates** (`ArenaFeatures.gates`, `Sim.portals`): the rim's mouth is the corner where its
+  mouth tile meets the gate, facing back over the platform; the island's the same, facing in.
+  Pressing into one from in front (within 0.3 of its face, square on) takes you out of the other,
+  untouchable 0.4 s (blinking), and that pair won't take you again for 1.5 s. Walking past along
+  the rim doesn't. A gate whose island's floor is gone is shut. Bolts and his bullets crossing a
+  mouth come out of the other, turned with it, once each. Open from phase 2, and in phase 3 till
+  step 7 decides. The fight draws them (the orange safe portal, 4272, at each mouth); the map's
+  dormant gate (62684) is still under it.
+- **Devouring** (`phases[i].devours`): 6 s on an island and it starts to go, debris (4346) over it,
+  and falls 3 s later, all of it at once (`FloorActionDef` drop `whole`: one piece fewer, not a
+  split); it comes back with the floor's rebuild for now. The artefacts are step 9.
+- **His kit in phase 2**: Rift Volley, Discharge, Keeper's Step and Earth (a filler, at Zachariah's
+  pace), the hands all the time. Water and the Rending Charges are phases 1, 3 and 4's. Phases 3
+  and 4 keep phase 1's kit and the Keeper's look till steps 7 and 8.
+
 ### 7.3 Phase 3: Unbound
 
 The Sundering, the kneel into phase 3: the Blade answers him at last. A new arm of Guthix's roots
@@ -582,6 +642,15 @@ ground attack's spots, each a strip `GroundHazard`), and the bot's spokes, earth
 tiles and anchoring (`anchorFightMove`, `anchorPress`, `ANCHOR=never`). Not in the table but
 needed: the floor's never-split rule now counts pieces (`ArenaFloor.splits`), since the Archive's
 floor is five from the start. `docs/DEVELOPMENT.md`, Boss fights as data, has the fields.
+
+**Built in steps 5 and 6**: row 1 (`ArenaFeatures.gates`, `BossAttackDef.rift`, `Sim.portals`,
+`core/portals.ts`; heroes, crossbow bolts and boss bullets through; no co-op prediction, as the
+fight's solo), row 6 (`EnemyDef.charge`, stood by `BossPhasesDef` `stands`), row 10 (a hand of
+its own, `BossAttackDef.hand`: Phosani's sweep didn't do, 7.2's notes say why), and of row 15 the
+gates, the rifts and the Blade's line (`bladeFightMove`, `handPlan`, `GATES=never`). New beside
+them: a phase's own form, threshold, hands and islands it devours (`BossPhasesDef.phases[i]`
+`look`, `threshold`, `hands`, `devours`), each form baking its own seqs (`EnemyDef.lookSeqs`),
+`BossAttackDef.discharge`, and a floor group dropped whole (`FloorActionDef` drop `whole`).
 
 Co-op: section 15 asks. If it's in, portals need the movement prediction to know them (or to be
 corrected as on ice), each hero's Anchor is their own, Unleash takes the quadrant most of the party

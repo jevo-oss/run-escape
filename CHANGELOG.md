@@ -11,7 +11,11 @@ the version in the corner).
   built: his arena, the Archive's Heart, and its hero, the Archivist, with the Ascension crossbows
   fired left and right in turn. His first phase is in: earth that cracks the floor, water that
   pushes, a step round the rim, and the Rending Charge down the floor's spokes. The Anchor, the
-  fight's button, holds the floor round it and binds him when he's close.
+  fight's button, holds the floor round it and binds him when he's close. His second phase is in
+  too: he reaches into the Heart and the Blade rises from it, its hand sweeping the platform and
+  its ring going out across it, while he opens rifts behind you that his bolts come out of, and
+  your bolts can go back through. His volleys and your bolts charge the Blade, and full, it throws
+  him off. The gates to the islands open, a way across, but he devours an island you stay on.
 
 ## 0.39.0 - 2026-11-29
 
