@@ -8,6 +8,7 @@
 // spokes, earth and water (anchorFightMove, anchorPress). Each says which way to go (a unit step, or none to
 // stand), or undefined when it has nothing to say. Nothing here touches the DOM or Node, so the
 // dev console can use it too, as it does tombsBot.
+import type { PortalMouthDef } from "../../src/game/content/types";
 import { type Sim, TICKS_PER_SECOND } from "../../src/game/core/Sim";
 import { BossWindup, Enemy } from "../../src/game/core/entities";
 
@@ -1035,6 +1036,324 @@ export function stunPress(sim: Sim): boolean {
     return target !== undefined && !sim.isStunned(target);
 }
 
+// ---- Phase 2 of Ocellus's: the Blade's hand, its discharge, his rifts, the gates ----
+
+// The Archivist's pace, tiles a second, for when a walk gets where
+const WALK_PACE = 4;
+// A hand this many seconds off is planned for (handPlan), leaving this long to spare
+const HAND_SEEN = 1.6;
+const HAND_REACT = 0.15;
+// How far ahead (s) the bot reads a hand's sweep, in steps of so many ticks
+const HAND_AHEAD = 0.6;
+const HAND_STEP = 3;
+// Leaves an island this long before he'd devour it (BossPhasesDef devours after)
+const ISLAND_SPARE = 2;
+// How near a rim gate's mouth (tiles) the bot takes it to get out of what's coming
+const GATE_NEAR = 3;
+// How far in front of a rift's twin the bot stands to shoot back through it
+const RIFT_STAND = 2;
+
+// Whether a spot's in a hand's way at any time from ahead to ahead + HAND_AHEAD seconds from now
+function handDanger(sim: Sim, x: number, y: number, margin: number, ahead = 0): boolean {
+    if (sim.hands.length === 0) {
+        return false;
+    }
+    const radius = sim.player.radius + margin;
+    const from = sim.tick + Math.round(ahead * TICKS_PER_SECOND);
+    const to = from + Math.round(HAND_AHEAD * TICKS_PER_SECOND);
+    for (const hand of sim.hands) {
+        if (to < hand.startTick) {
+            continue;
+        }
+        for (let tick = Math.max(from, hand.startTick); tick <= to; tick += HAND_STEP) {
+            if (sim.onHand(hand, x, y, radius, tick)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// A discharge coming or going out (BossAttackDef.discharge): its gaps, middle and how far out its
+// ring is (its start, while it winds up)
+function discharges(sim: Sim, boss: Enemy) {
+    const found: { gaps: number[]; radius: number; attack: NonNullable<BossWindup["attack"]> }[] =
+        [];
+    const windup = boss.bossState?.windup;
+    if (windup?.attack.discharge) {
+        found.push({
+            gaps: windup.gaps ?? [],
+            radius: windup.attack.discharge.from,
+            attack: windup.attack,
+        });
+    }
+    for (const ring of sim.discharges) {
+        found.push({ gaps: ring.gaps, radius: sim.dischargeRadius(ring), attack: ring.attack });
+    }
+    return found;
+}
+
+// Whether a spot's where a discharge's ring is still to pass, out of its gaps
+function dischargeDanger(sim: Sim, boss: Enemy, x: number, y: number, margin: number): boolean {
+    const middle = sim.arenaMiddle;
+    const radius = sim.player.radius + margin;
+    const away = Math.hypot(x - middle.x, y - middle.y);
+    for (const ring of discharges(sim, boss)) {
+        const def = ring.attack.discharge!;
+        if (away + radius < ring.radius - def.width / 2 || away - radius > def.to) {
+            continue;
+        }
+        if (!sim.inDischargeGap(ring.attack, ring.gaps, middle, x, y, radius)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether a spot's in the way of the bullets out of a rift (or any of his), ahead of them
+function bulletDanger(sim: Sim, x: number, y: number, margin: number): boolean {
+    const bullets = sim.bullets;
+    const radius = sim.player.radius + margin;
+    for (let i = 0; i < bullets.count; i++) {
+        const slot = bullets.order[i];
+        const vx = bullets.vx[slot];
+        const vy = bullets.vy[slot];
+        const speed = Math.max(0.0001, Math.hypot(vx, vy));
+        const along = ((x - bullets.x[slot]) * vx + (y - bullets.y[slot]) * vy) / speed;
+        const side = Math.abs(((x - bullets.x[slot]) * -vy + (y - bullets.y[slot]) * vx) / speed);
+        if (along > -0.5 && along < 9 && side < bullets.radius[slot] + radius) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A hand coming round to the player within HAND_SEEN seconds: where to be as it passes. Its notch
+// as it gets there, if that can be reached in time (straight out or in along its line, which
+// keeps the time it comes the same); or in off the floor it sweeps, by the Blade; or, near the
+// Heart, on round ahead of it, its middle being slower than the Archivist. Undefined when none's
+// coming, or none of that will do.
+function handPlan(
+    sim: Sim,
+    others: (x: number, y: number, margin: number) => boolean,
+): Point | undefined {
+    const player = sim.player;
+    const middle = sim.arenaMiddle;
+    const dx = player.x - middle.x;
+    const dy = player.y - middle.y;
+    const away = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    // Towards a spot, if the next step there's clear of everything but the hand
+    const towards = (x: number, y: number): Point | undefined => {
+        const length = Math.max(0.001, Math.hypot(x - player.x, y - player.y));
+        if (length < 0.15) {
+            return others(player.x, player.y, 0.2) ? undefined : { x: 0, y: 0 };
+        }
+        const step = { x: (x - player.x) / length, y: (y - player.y) / length };
+        const ahead = Math.min(length, 0.8);
+        return others(player.x + step.x * ahead, player.y + step.y * ahead, 0.2) ? undefined : step;
+    };
+    let soonest: { hand: (typeof sim.hands)[number]; seconds: number } | undefined;
+    for (const hand of sim.hands) {
+        const def = hand.attack.hand!;
+        if (sim.tick < hand.startTick - TICKS_PER_SECOND || away + player.radius < def.from) {
+            continue;
+        }
+        const turn = (def.turn * Math.PI) / 180;
+        // How far round it has to come, the way it turns
+        let gap = (angle - sim.handAngle(hand)) * Math.sign(turn);
+        gap = ((gap % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        // Just past already
+        if (gap > Math.PI * 2 - 0.25) {
+            continue;
+        }
+        const seconds = gap / Math.abs(turn);
+        if (seconds < HAND_SEEN && (!soonest || seconds < soonest.seconds)) {
+            soonest = { hand, seconds };
+        }
+    }
+    if (!soonest) {
+        return undefined;
+    }
+    const { hand, seconds } = soonest;
+    const def = hand.attack.hand!;
+    const ux = dx / Math.max(0.001, away);
+    const uy = dy / Math.max(0.001, away);
+    const left = seconds - HAND_REACT;
+    // Its notch as it gets here, if it's on the floor and can be reached
+    const at = sim.tick + Math.round(seconds * TICKS_PER_SECOND);
+    const notch = sim.handNotch(hand, at);
+    const notchX = middle.x + ux * notch;
+    const notchY = middle.y + uy * notch;
+    if (
+        left > 0 &&
+        Math.abs(notch - away) <= left * WALK_PACE &&
+        floorHolds(sim, notchX, notchY) &&
+        !sim.onHand(hand, notchX, notchY, player.radius + 0.05, at)
+    ) {
+        const way = towards(notchX, notchY);
+        if (way) {
+            return way;
+        }
+    }
+    // In by the Blade, inside where it starts
+    const inside = def.from - player.radius - 0.25;
+    const blade = sim.enemies.find((e) => e.def.charge && !e.dead);
+    const least = (blade?.radius ?? 0) + player.radius + 0.2;
+    if (inside > least && left > 0 && away - inside <= left * WALK_PACE) {
+        const way = towards(middle.x + ux * inside, middle.y + uy * inside);
+        if (way) {
+            return way;
+        }
+    }
+    // Near the Heart, on round ahead of it
+    const tip = (Math.abs(def.turn) * Math.PI) / 180;
+    if (away * tip < WALK_PACE * 0.9) {
+        const sign = Math.sign(def.turn);
+        return towards(player.x - uy * sign, player.y + ux * sign);
+    }
+    return undefined;
+}
+
+// The way into a portal's mouth: to just in front of it, then pressing into it
+function intoMouth(sim: Sim, mouth: PortalMouthDef): Point {
+    const player = sim.player;
+    const x = mouth.x + mouth.nx * 0.6;
+    const y = mouth.y + mouth.ny * 0.6;
+    const away = Math.hypot(x - player.x, y - player.y);
+    return away > 0.25
+        ? { x: (x - player.x) / away, y: (y - player.y) / away }
+        : { x: -mouth.nx, y: -mouth.ny };
+}
+
+// Whether the Blade (what's charged, EnemyDef.charge) is between two points, as a bullet sees it
+function bladeBetween(sim: Sim, ax: number, ay: number, bx: number, by: number): boolean {
+    const blade = sim.enemies.find((e) => e.def.charge && !e.dead);
+    if (!blade) {
+        return false;
+    }
+    const length = Math.max(0.001, Math.hypot(bx - ax, by - ay));
+    const ux = (bx - ax) / length;
+    const uy = (by - ay) / length;
+    const along = (blade.x - ax) * ux + (blade.y - ay) * uy;
+    const side = Math.abs((blade.x - ax) * -uy + (blade.y - ay) * ux);
+    return along > 0.5 && along < length - 0.5 && side < blade.radius;
+}
+
+// Phase 2 of Ocellus's fight (the Blade stood in the Heart, its hands, his rifts and the gates),
+// as a careful person plays it: off an island before he devours it; through a gate when what's
+// coming can't be got out of on the platform; still in the Blade's shadow as a rift volley
+// comes, so it takes the bolts, or across them; then in front of the twin to shoot back into
+// it; and between him and the Blade otherwise, so his volleys' twins fall past it. Undefined
+// when there's nothing of phase 2's to read.
+export function bladeFightMove(
+    sim: Sim,
+    boss: Enemy,
+    gates: boolean,
+    danger: (x: number, y: number, margin: number) => boolean,
+    others: (x: number, y: number, margin: number) => boolean,
+    spot: () => Point | undefined,
+): Point | undefined {
+    const blade = sim.enemies.find((e) => e.def.charge && !e.dead);
+    const islandOf = sim.heroes[sim.focus].island;
+    if (!blade && !islandOf && sim.portals.length === 0) {
+        return undefined;
+    }
+    const player = sim.player;
+    const towards = (x: number, y: number, close = 0.25): Point => {
+        const length = Math.max(0.001, Math.hypot(x - player.x, y - player.y));
+        return length < close
+            ? { x: 0, y: 0 }
+            : { x: (x - player.x) / length, y: (y - player.y) / length };
+    };
+    const phase = boss.bossState?.phase;
+    const devours = phase ? boss.def.boss?.phases?.phases[phase.index]?.devours : undefined;
+    // On an island: back through its gate, before he devours it, once its rim mouth's clear
+    if (islandOf) {
+        const gate = sim.portals.find((p) => p.kind === "gate" && p.island === islandOf.group);
+        const stayed = (sim.tick - islandOf.since) / TICKS_PER_SECOND;
+        const after = devours?.after ?? Infinity;
+        if (gate && !islandOf.going) {
+            const out = { x: gate.a.x + gate.a.nx, y: gate.a.y + gate.a.ny };
+            const clear = !danger(out.x, out.y, 0.3) && !handDanger(sim, out.x, out.y, 0.4, 0.2);
+            if (stayed > after - ISLAND_SPARE || (stayed > 1.2 && clear)) {
+                return intoMouth(sim, gate.b);
+            }
+        }
+        return danger(player.x, player.y, 0.3) ? spot() : { x: 0, y: 0 };
+    }
+    // A hand coming round: its notch, in by the Blade, or ahead of it
+    const hand = handPlan(sim, others);
+    if (hand) {
+        return hand;
+    }
+    const here = danger(player.x, player.y, 0.3);
+    // Something coming that can't be got out of on the platform: a rim gate near, out of it
+    if (here && gates) {
+        const near = spot();
+        const nearAway = near ? Math.hypot(near.x - player.x, near.y - player.y) : Infinity;
+        for (const portal of sim.portals) {
+            if (portal.kind !== "gate" || !sim.portalUsable(portal)) {
+                continue;
+            }
+            const mouth = portal.a;
+            const away = Math.hypot(mouth.x - player.x, mouth.y - player.y);
+            if (away < GATE_NEAR && away < nearAway - 0.5) {
+                return intoMouth(sim, mouth);
+            }
+        }
+    }
+    if (!blade) {
+        return undefined;
+    }
+    // A rift volley winding up: in the Blade's shadow, stay; otherwise across its line
+    const windup = boss.bossState?.windup;
+    const rift = sim.portals.find((p) => p.kind === "rift" && sim.portalUsable(p));
+    if (windup?.attack.rift && rift && !here) {
+        if (bladeBetween(sim, rift.b.x, rift.b.y, player.x, player.y)) {
+            return { x: 0, y: 0 };
+        }
+    }
+    if (here) {
+        return undefined;
+    }
+    // Its volley out: in front of the twin, to shoot back into it
+    const volleying =
+        windup?.attack.rift !== undefined ||
+        sim.bulletEmitters.some((e) => e.attack.rift !== undefined) ||
+        sim.bullets.count > 0;
+    if (rift && !volleying) {
+        const x = rift.b.x + rift.b.nx * RIFT_STAND;
+        const y = rift.b.y + rift.b.ny * RIFT_STAND;
+        if (Math.hypot(x - player.x, y - player.y) < 9 && !danger(x, y, 0.3)) {
+            return towards(x, y);
+        }
+    }
+    // Between him and the Blade, about 3.5 from it, when he's off by the rim
+    const fromBlade = Math.hypot(boss.x - blade.x, boss.y - blade.y);
+    if (fromBlade > 6 && !sim.isStunned(boss)) {
+        const ux = (boss.x - blade.x) / fromBlade;
+        const uy = (boss.y - blade.y) / fromBlade;
+        const x = blade.x + ux * 3.5;
+        const y = blade.y + uy * 3.5;
+        if (!danger(x, y, 0.3)) {
+            return towards(x, y, 0.4);
+        }
+    }
+    return undefined;
+}
+
+// Whether a hand's across a spot about so many seconds from now (a step of a walk there)
+function handOnWay(sim: Sim, x: number, y: number, seconds: number): boolean {
+    if (sim.hands.length === 0) {
+        return false;
+    }
+    const tick = sim.tick + Math.round(seconds * TICKS_PER_SECOND);
+    return sim.hands.some(
+        (hand) => tick >= hand.startTick && sim.onHand(hand, x, y, sim.player.radius + 0.1, tick),
+    );
+}
+
 // ---- A floor that falls, and an anchor to hold it (Ocellus's fight) ----
 
 // Tiles kept clear of a strip's or a blast's edge, and how far ahead (s) a spoke's landing is read
@@ -1066,7 +1385,14 @@ function floorHolds(sim: Sim, x: number, y: number): boolean {
 
 // Whether a spot's in what's coming: a spoke still to land (GroundHazard strip), a blast's circle
 // winding up, a wave's line; or off the floor that holds
-function ocellusDanger(sim: Sim, boss: Enemy, x: number, y: number, margin: number): boolean {
+function ocellusDanger(
+    sim: Sim,
+    boss: Enemy,
+    x: number,
+    y: number,
+    margin: number,
+    hands = true,
+): boolean {
     const radius = sim.player.radius;
     if (!floorHolds(sim, x, y)) {
         return true;
@@ -1100,6 +1426,14 @@ function ocellusDanger(sim: Sim, boss: Enemy, x: number, y: number, margin: numb
             return true;
         }
     }
+    // Phase 2's: a hand sweeping round, a discharge's ring still to pass, his rift's bolts
+    if (
+        (hands && handDanger(sim, x, y, margin)) ||
+        dischargeDanger(sim, boss, x, y, margin) ||
+        bulletDanger(sim, x, y, margin)
+    ) {
+        return true;
+    }
     for (const projectile of sim.enemyProjectiles) {
         const speed = Math.max(0.001, Math.hypot(projectile.vx, projectile.vy));
         const ux = projectile.vx / speed;
@@ -1113,13 +1447,16 @@ function ocellusDanger(sim: Sim, boss: Enemy, x: number, y: number, margin: numb
     return false;
 }
 
-// Whether the straight walk from the player to a spot keeps on floor that holds
+// Whether the straight walk from the player to a spot keeps on floor that holds, and out of a
+// hand's way as it comes (at the Archivist's 4 tiles a second)
 function walkHolds(sim: Sim, x: number, y: number): boolean {
     const player = sim.player;
     const length = Math.hypot(x - player.x, y - player.y);
     for (let d = 0.4; d < length; d += 0.4) {
         const t = d / length;
-        if (!floorHolds(sim, player.x + (x - player.x) * t, player.y + (y - player.y) * t)) {
+        const px = player.x + (x - player.x) * t;
+        const py = player.y + (y - player.y) * t;
+        if (!floorHolds(sim, px, py) || handOnWay(sim, px, py, d / WALK_PACE)) {
             return false;
         }
     }
@@ -1166,7 +1503,7 @@ function clearSpot(
 // enough him for the anchor's bind when it's ready), out of his earth's circle and off his
 // water's line, off a tile that's going; in to bind him when his guard's down and the anchor's
 // ready; otherwise in a ring round him the crossbows reach from, on floor that holds
-export function anchorFightMove(sim: Sim, boss: Enemy): Point | undefined {
+export function anchorFightMove(sim: Sim, boss: Enemy, gates = true): Point | undefined {
     const ability = sim.ability;
     const anchor = ability?.anchor;
     if (!ability || !anchor || boss.dead) {
@@ -1187,6 +1524,18 @@ export function anchorFightMove(sim: Sim, boss: Enemy): Point | undefined {
     const spokes = sim.hazards.some((h) => h.strip && h.endTick !== -1 && h.landTick >= sim.tick);
     const reach = (open ? (ability.openReach ?? ability.reach) : ability.reach) - ANCHOR_STAND;
     const [near, far] = spokes && ready ? [3.3, reach] : [KEEP_NEAR, KEEP_FAR];
+    // Phase 2's (the Blade, its hands, his rifts, the gates) first
+    const blade = bladeFightMove(
+        sim,
+        boss,
+        gates,
+        (x, y, margin) => ocellusDanger(sim, boss, x, y, margin),
+        (x, y, margin) => ocellusDanger(sim, boss, x, y, margin, false),
+        () => clearSpot(sim, boss, near, far),
+    );
+    if (blade) {
+        return blade;
+    }
     if (ocellusDanger(sim, boss, player.x, player.y, FLOOR_CLEAR)) {
         const spot = clearSpot(sim, boss, near, far);
         return spot ? towards(spot.x, spot.y) : undefined;

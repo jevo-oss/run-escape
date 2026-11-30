@@ -27,6 +27,7 @@
 //   FUNNEL=1 ...     # always takes its best weapon's next level when it's offered
 //   SMITE=0 ...      # never presses a fight's button (MapDef.fight.ability); by default it does
 //   ANCHOR=never ... # the same, said as Ocellus's design says it (his Anchor)
+//   GATES=never ...  # a fight with gates to take (Ocellus's islands): never takes one
 //                    # whenever the boss's guard is down (BossDef.guard) and it's in reach
 //   MAP=tombs_of_amascut ...   # the Tombs of Amascut, the whole raid (tombsBot.ts)
 //   INVOCATIONS=run_glass_cannon,run_blood_moon MAP=desert ...  # a run's invocations, on a map
@@ -195,6 +196,8 @@ const fresh = process.env.FRESH === "1";
 const dodges = process.env.DODGE === "1";
 // ANCHOR=never is SMITE=0 for a fight whose button's an anchor (Ocellus's), as the design names it
 const smites = process.env.SMITE !== "0" && process.env.ANCHOR !== "never";
+// GATES=never: a fight with portals for gates (Ocellus's) played without ever taking one
+const gatesTaken = process.env.GATES !== "never";
 const sloppy = process.env.SLOPPY === "1";
 // A sloppy bot's lapses: these seconds in every SLOPPY_EVERY it backs off from the boss
 const SLOPPY_EVERY = 10;
@@ -900,7 +903,7 @@ function fightMove(sim: Sim): { x: number; y: number } | undefined {
     };
     if (dodges) {
         // A fight on a floor that falls, with an anchor for a button (Ocellus's): its own read
-        const anchored = anchorFightMove(sim, boss);
+        const anchored = anchorFightMove(sim, boss, gatesTaken);
         if (anchored) {
             return anchored;
         }
@@ -2267,6 +2270,10 @@ function runOnce(characterId: string, seed: number, gauntlet?: GauntletFightOpti
                 `taken ${sim.damageTaken}, dps ${Math.round(sim.dps)}` +
                 (sim.ability?.anchor
                     ? `, ${guards.pressed} anchors, ${guards.binds} binds, ${guards.downs} guard downs`
+                    : "") +
+                (sim.map.features?.gates
+                    ? `, ${sim.portalsTaken} gates, ${sim.boltsThroughRifts} bolts back through rifts, ` +
+                      `${sim.refusals} refused, ${sim.islandsDevoured} islands devoured`
                     : ""),
         );
         if (phaseTicks.length > 1 || sim.map.fight?.strikeReach !== undefined) {
