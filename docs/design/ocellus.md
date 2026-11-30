@@ -552,7 +552,21 @@ as Zachariah's shadows are tested tile by tile.
 
 ## 15. Open for Dynny
 
-Each with what we'd do if he doesn't say.
+**Dynny's answers (2026-11-30), which override the defaults below and anything above:**
+
+1. The hero: **the Archivist**.
+2. Co-op: **solo only** (`fight.solo`).
+3. How hard: **the targets in section 9**.
+4. Phase 4's loss: **yes**, the floor running out ends the run.
+5. Music: **as in OSRS**: Artifacts of Old for phases 1 and 2, then Ascension from phase 3, so
+   music by phase (11.11) is in.
+6. The unlock: **open by default**, with no fights needed first, so 11.13 (an unlock of several
+   maps) is dropped.
+7. The artefacts: **yes**.
+8. Rewards: **the Ascension crossbows as a weapon**, unlocked by beating him for use in other
+   runs, in place of the pet and the look. (This reading is still to be confirmed with Dynny.)
+
+The questions as asked, each with what we'd do if he doesn't say.
 
 1. **The hero.** The Archivist, a Guthixian with Ascension crossbows, made for the fight? Or the
    player's own pick of Act II's four? _Default: the Archivist._
