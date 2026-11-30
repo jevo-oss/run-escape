@@ -2476,7 +2476,9 @@ export class GameView {
         const siphons = enemy.def.siphons!;
         const boss = sim.siphonTarget(enemy);
         const model =
-            siphons.spotAnim !== undefined ? this.assets.get("spot:" + siphons.spotAnim) : undefined;
+            siphons.spotAnim !== undefined
+                ? this.assets.get("spot:" + siphons.spotAnim)
+                : undefined;
         if (!model || !boss || enemy.flung) {
             return;
         }
