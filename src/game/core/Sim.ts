@@ -21336,7 +21336,11 @@ export class Sim {
                 });
             }
             if (fired && (!this.player.moving || weapon === posed)) {
-                this.player.attackSeq = special?.playerSeq ?? weapon.def.playerSeq;
+                // Left, then right (WeaponDef.alternateSeq)
+                const turn = weapon.def.alternateSeq !== undefined && (weapon.shown ?? 0) % 2 === 1;
+                weapon.shown = (weapon.shown ?? 0) + 1;
+                this.player.attackSeq =
+                    special?.playerSeq ?? (turn ? weapon.def.alternateSeq! : weapon.def.playerSeq);
                 this.player.attackStart = this.tick;
             }
         }

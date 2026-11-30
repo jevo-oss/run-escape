@@ -167,6 +167,19 @@ Saradominist are. Guthix's vestments (mitre 10454, robe top 10462, legs 10466, c
   every upgrade (`META=max ARMOURY=max`), with **every hit through armour** (`MapDef.hits`,
   `OCELLUS_HITS`). The numbers below take 50 hitpoints as a full save's.
 
+**Built as** (step 1, 2026-11-30): the Archivist (`characters.ts`, `only: "ocellus"`) wears the
+mitre, robe top and legs, cloak and stole (10472), and moves 20% faster; hitpoints are the
+tuning's. The crossbows are `ascension_crossbows` (`weapons.ts`, `pickOnly` until the reward step
+unlocks them for other runs), fired left then right (`WeaponDef.alternateSeq`, new: the sim takes
+turns between `playerSeq` and it, both share the run pose, frame 7). Their stance is the pair's own
+ready and run (15110, 15112, `stances.ts`). **The bolt** is the Ascension bolts' item (34684), drawn
+3x and turned as every crossbow's bolt is (`PROJECTILE_ITEM_LOOKS`): 4437 is the right flight graphic
+by name (`ASCENSION_CROSSBOWBOLT_TRAVEL`) and in the bolts' teal, but it's the plain bolt model every
+crossbow's flight graphic is (3135, like 27, 1181 and 1468), and a few pixels long from the game's
+camera. The seqs name no sound: the Armadyl crossbow's (2707) stands in. Five levels, the fight at
+the fifth; the numbers are placeholders for the `GOD=1` tuning. A dev map to fire them on:
+`scaperune_ascension_range` (the Wardens' room, chickens and goblins).
+
 **Anchor** (`MapDef.fight.ability`, Space / the pad's bottom button / the big touch button). The
 Guthixian anchor from the real room's hall (loc 62968, 284 triangles), thrown down where you stand,
 for 6 s, every 10 s:
@@ -563,8 +576,8 @@ as Zachariah's shadows are tested tile by tile.
 6. The unlock: **open by default**, with no fights needed first, so 11.13 (an unlock of several
    maps) is dropped.
 7. The artefacts: **yes**.
-8. Rewards: **the Ascension crossbows as a weapon**, unlocked by beating him for use in other
-   runs, in place of the pet and the look. (This reading is still to be confirmed with Dynny.)
+8. Rewards: **the Ascension crossbows as a weapon** are the main reward, unlocked by beating him
+   for use in other runs. **Keep the pet drop**: Orion, 1 in 10, certain on hard.
 
 The questions as asked, each with what we'd do if he doesn't say.
 

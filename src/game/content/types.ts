@@ -1888,6 +1888,9 @@ export type WeaponDef = {
     iconObjId: number;
     // Player animation when used (played while standing still)
     playerSeq: number;
+    // A second animation it takes turns with, attack by attack (the Ascension crossbows' right hand
+    // after the left): playerSeq first. It shares the run pose's frame (runPose).
+    alternateSeq?: number;
     // A frame of playerSeq (its aim) that the upper body takes for a moment
     // after each attack on the move, over the run's legs, while it's the
     // weapon in hand: so a shot can be seen while kiting. One frame, baked

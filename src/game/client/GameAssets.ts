@@ -493,7 +493,11 @@ function getThrownObjIds(): number[] {
 
 // The animations the player does with these weapons
 function getWeaponSeqs(weapons: WeaponDef[]): number[] {
-    const seqs = weapons.flatMap((w) => [w.playerSeq, w.special?.playerSeq ?? -1]);
+    const seqs = weapons.flatMap((w) => [
+        w.playerSeq,
+        w.alternateSeq ?? -1,
+        w.special?.playerSeq ?? -1,
+    ]);
     return [...new Set(seqs.filter((id) => id !== -1))];
 }
 
@@ -524,7 +528,9 @@ export function getHeldRunPoses(
         weapon.runPose !== undefined &&
         attackSeqs.includes(weapon.playerSeq) &&
         weapon.levels.some((level) => level.objId === held)
-            ? [{ seqId: weapon.playerSeq, frame: weapon.runPose }]
+            ? [weapon.playerSeq, weapon.alternateSeq ?? -1]
+                  .filter((seqId) => seqId !== -1)
+                  .map((seqId) => ({ seqId, frame: weapon.runPose! }))
             : [],
     );
 }

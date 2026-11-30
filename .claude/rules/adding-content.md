@@ -84,6 +84,9 @@ levels or secondary attacks as well. Keep the originating weapon's damage source
   their side (`roll: 512`) to spin flat.
 - Check the player's animation (`playerSeq`) in the browser. A seq id existing doesn't mean it
   suits the weapon.
+- `alternateSeq` is a second animation the attacks take turns with, `playerSeq` first (the
+  Ascension crossbows, left hand then right). It shares `runPose`'s frame, and is baked and slimmed
+  with the weapon's other seqs.
 - `runPose` is a frame of `playerSeq`, the aim, that the upper body holds for a moment after each
   shot while running, as the Armadyl crossbow's does. It's for a weapon players hold and kite with,
   and costs a few frames per player: pick the frame in the browser, running.

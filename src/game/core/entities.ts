@@ -1026,6 +1026,9 @@ export type WeaponState = {
     healGain?: { chance: number; hp: number };
     // Attacks made, for special attacks
     uses: number;
+    // Attacks shown, for a weapon taking turns with two animations (WeaponDef.alternateSeq): for
+    // show alone, so in no hash
+    shown?: number;
 };
 
 // Burning ground a weapon left (Toktz-mej-tal's): hurts what's in it every so
