@@ -57,15 +57,20 @@ export const OCELLUS_NPCS = {
     orion: 16631,
 };
 
-// His animations (AnimationID, TFA_OCELLUS_*), by form
+// His animations (AnimationID, TFA_OCELLUS_*), by form. All on his own skeleton: phase 1's
+// projectile start and end, the charge and its expend (spent, slumped), teleport out and in, and the
+// transformation the Hooded Figure (16672, the same model) becomes him by
 export const OCELLUS_SEQS = {
     keeperIdle: 14804,
     keeperWalk: 14805,
     projectile: 14806,
+    projectileEnd: 14807,
     charge: 14809,
     expend: 14810,
+    explode: 14811,
     teleportOut: 14812,
     teleportIn: 14813,
+    transformation: 14814,
     reachingTransform: 14837,
     reachingIdle: 14839,
     unboundIdle: 14840,
@@ -76,9 +81,31 @@ export const OCELLUS_SEQS = {
 };
 
 // His spot animations (SpotanimID, VFX_OCELLUS_*): phase 1's orange attack (FIRE_ATTACK01, the
-// design's Earth) as he casts it, in flight and landing
+// design's Earth) as he casts it, in flight and landing; the blue (WATER_ATTACK01, Water) the same;
+// the Rending Charge's gathering on him and the floor's cracks down a spoke (straight and
+// diagonal, each a loop, and its burst: one model, turned by the spot animation); teleport out
+// and in; and the Anchor's chain (ENTANGLE)
 export const OCELLUS_SPOTS = {
     earthCast: 4231,
     earth: 4232,
     earthImpact: 4233,
+    waterCast: 4228,
+    water: 4229,
+    waterImpact: 4230,
+    charge: 4260,
+    crack: 4236,
+    crackWarn: 4240,
+    crackBurst: 4241,
+    crackDiagonal: 4248,
+    teleportOut: 4266,
+    teleportIn: 4267,
+    entangle: 4290,
+    entangleLoop: 4291,
+    entangleEnd: 4292,
 };
+
+// The Guthixian anchor from the real room's hall (TFA_ARTEFACT_ANCHOR), the fight's button
+// thrown down (FightAbilityDef.anchor), and the Anchor item's icon for its button (none of the
+// hall's artefacts is an item)
+export const ANCHOR_LOC = 62968;
+export const ANCHOR_ICON = 32232;

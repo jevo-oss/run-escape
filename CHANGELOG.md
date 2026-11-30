@@ -9,7 +9,9 @@ the version in the corner).
 
 - Ocellus, the Fractured Archive's final boss, has a fight of his own on the Bosses tab, being
   built: his arena, the Archive's Heart, and its hero, the Archivist, with the Ascension crossbows
-  fired left and right in turn. His attacks are still to come.
+  fired left and right in turn. His first phase is in: earth that cracks the floor, water that
+  pushes, a step round the rim, and the Rending Charge down the floor's spokes. The Anchor, the
+  fight's button, holds the floor round it and binds him when he's close.
 
 ## 0.39.0 - 2026-11-29
 

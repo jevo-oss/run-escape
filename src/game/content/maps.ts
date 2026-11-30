@@ -23,6 +23,7 @@ import {
     ARCHIVE_HEART_FLOOR,
     ARCHIVE_HEART_LIGHTING,
     ARCHIVE_HEART_SPAWN,
+    OCELLUS_ANCHOR,
     OCELLUS_HITPOINTS,
 } from "./archiveHeart";
 import { CHARACTERS } from "./characters";
@@ -868,6 +869,7 @@ export const MAPS: MapDef[] = [
             character: ARCHIVIST_ID,
             weaponLevel: 5,
             solo: true,
+            ability: OCELLUS_ANCHOR,
         },
         // Ascension takes over from phase 3 once music by phase is built (the design's 11.11)
         music: "Artifacts of Old",

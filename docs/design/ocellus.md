@@ -232,6 +232,21 @@ for 6 s, every 10 s:
 One button, three uses, all about the floor and holding him to it: Guthix's balance against his
 climb. A press too soon is held 0.3 s, as Smite's is.
 
+**Anchor, built as** (step 4, 2026-11-30): `OCELLUS_ANCHOR` (`content/archiveHeart.ts`), a
+`FightAbilityDef` with `anchor` (`Sim.fireAnchor`). Thrown down where you stand whether he's near
+or not, every 10 s, standing 6 s: the anchor loc (62968) drops onto the floor and sinks back
+into it, with a faint green ring of what it holds. No tile whose middle is within 2 of it falls
+while it stands (`ArenaFloor.hold`): one that's shaking to go when it lands is kept, and one asked
+to fall meanwhile isn't; both crack instead, and a cracked tile falls sooner next time. Ocellus
+within 4 of it (from his middle) as it lands, or 5 while he's spent, is caught by its chain (the
+entangle's loop, 4291, laid from the anchor to him): stunned 2.5 s with his guard down, then 8 s
+when the chain only drops his guard (`guard.stunGrace`, "You cannot hold me!"). It does no damage
+of its own. One anchor of yours at a time. The drag-down (use 3) is phase 4's. The HUD's button is
+the Anchor item's icon (32232: none of the hall's artefacts is an item), and its hint has its own
+words (`FightAbilityDef.guideText`): "The Anchor holds the floor round it, and binds Ocellus if
+he's close. Press Space to throw it where you stand." Guard down, it pulses "Guard down! Get
+close!" as Smite's does.
+
 ## 7. Ocellus, phase by phase
 
 Hitpoints **16,000** to start (section 9). Phases by hitpoints (`BossPhasesDef` without totems),
@@ -272,6 +287,48 @@ down 2 s, double damage, gold. The Anchor binds him from 4 tiles, so the play is
 tiles between two spokes, throw the anchor as the charge goes off, and shoot him through his stun.
 His earth cracks the floor round you; your anchor stops it falling (a ring of 2), so it's a shield
 too.
+
+**Built as** (steps 3 and 4, 2026-11-30), `content/archiveHeart.ts` (`OCELLUS_ENEMIES`,
+`OCELLUS_ANCHOR`), tested in `core/Ocellus.test.ts`:
+
+- **The intro**: the Hooded Figure (16672) is Ocellus's own model (62668, 62669) under another
+  name, so there's nothing to swap: he stands on the Heart and plays his transformation (14814,
+  4.2 s) through a 5 s intro (`BossIntroDef`, `atMiddle`, `holds`, `faces`), the player held on the
+  platform two tiles in from its south rim (`OCELLUS_START_DISTANCE`, 11), not on the bridge. As
+  it ends, his first phase's opener, **the seal** (a ground attack with no marks, its `floor` a
+  `drop` of the `bridge` group), shakes the bridge for 3 s and drops it, never to come back
+  (`rebuild: 0` on its tiles). A boss fought by its hitpoints now begins its first phase with that
+  phase's `opener`, as it does each later one.
+- **Earth**: a blast at where you stood, 1.3 round it, damage 5, 0.9 s, his bolt (4232) seen in
+  flight the whole of it (`BossAttackDef.flight`) and his cast (4231) on him (`windupSpotAnim`).
+  As it lands it cracks that tile (`floorAt: "landing"`, a `dropUnder` there): it shakes 3 s
+  (the floor's `drop.warn`) and falls, and the floor's `rebuild` brings it back 10 s after.
+- **Water**: a wave (`wave`, so its line's drawn and it flies down where you stood as he began)
+  of his blue bolt (4229, drawn twice its size: `projectileScale` now scales a wave's spot
+  animation too), 0.4 round, damage 4, 0.7 s, pushing whoever it hits 1.5 tiles on (`push`).
+- **Keeper's Step**: a teleport (`rim`) round the rim, 10.5 tiles from the Heart's middle, **not
+  to the rim's far side from you**: from the rim, that was 20 tiles off, off the top of the
+  screen, and a person can't find what isn't drawn. He goes as far round from where he stood as
+  he can while 6 to 13 tiles from you, playing teleport out (14812, 4266) and in (14813, 4267),
+  turned to you; the camera leans further towards him than other bosses' does (`lean`, 0.45 of
+  the way, up to 5 tiles, 3.5 on a phone).
+- **The Rending Charge**: a ground attack (`toMiddle`, his step there and back being his
+  `leash.jump`, which never leashes; no jump when he's on the Heart already) of four `spokes`
+  out from the Heart's middle, straight (the seams) or diagonal (two attacks, one each), 1.6
+  wide, to the floor's edge inside the platform's square. Warned 1.3 s, plus the 1 s step back
+  when he's on the rim, as red strips filling out from him and the floor's own cracks (4236, 4248) laid down each spoke, lit violet: the crack model is the Archive's tile breaking up, in
+  its colours, and unlit it's lost on the floor. His charge (4260) swirls on him. The tiles each
+  spoke's line runs through crack (`rends`, `ArenaFloor.rend`: drawn darker and askew); a
+  cracked tile it runs over again falls, on half the warning (1.5 s), and comes back whole.
+  The Heart never cracks. Damage 9.
+- **The pair** from 85% (`whileHp`): straight, then the diagonals 0.6 s later, all eight shown
+  from the start; the single charges are above 85% only.
+- **Spent**: a charge whose every spoke misses (`GroundHazard.cast`: one cast) drops his guard 2 s
+  (`opens`), double damage, and he slumps (`missSeq`, 14810).
+- **Past 72%** he keeps phase 1's kit through the later phases' thresholds (0.72, 0.44, 0.14, a
+  2.4 s pause at each, a full bar each), each a little quicker (`tempo` 0.9, 0.85, 0.8), so the
+  fight can be played and the bots can run it end to end till steps 6 to 8 build theirs. The
+  phases are named as the design names them.
 
 ### 7.2 Phase 2: the Blade
 
@@ -510,6 +567,13 @@ a boss's summons (`summon.thrown`) and `EnemyDef.bursts` (the Rift); `ground` ma
 (the void chains); `BossIntroDef` with `pan` and `faces`; `MapDef.lighting`; `MapDef.hits`; trophies
 and pets.
 
+**Built so far** (steps 3 and 4): row 3 (`ArenaFloor.hold`, with `cracked` tiles and `rend`), row 4
+(`FightAbilityDef.anchor`: holding and binding; dragging down is phase 4's) and row 9 (`spokes`, a
+ground attack's spots, each a strip `GroundHazard`), and the bot's spokes, earth, water, falling
+tiles and anchoring (`anchorFightMove`, `anchorPress`, `ANCHOR=never`). Not in the table but
+needed: the floor's never-split rule now counts pieces (`ArenaFloor.splits`), since the Archive's
+floor is five from the start. `docs/DEVELOPMENT.md`, Boss fights as data, has the fields.
+
 Co-op: section 15 asks. If it's in, portals need the movement prediction to know them (or to be
 corrected as on ice), each hero's Anchor is their own, Unleash takes the quadrant most of the party
 is on, the fragment is the hero's own, and everything that hits where a player stands goes through
@@ -539,6 +603,12 @@ gate, 24k by the south-west one and 36k on the north seam with both north island
 which the world (the map's roots, shelves and gates) is 5-17k and the floor and actors the rest.
 `floorLint`'s rough count: 33k at rest, 53k at its busiest (`SKIN_TRIANGLES` has the Archive's
 skins, their tops estimated).
+
+**Measured in phase 1** (steps 3 and 4, `frameProbe` at 844 × 390): 31k by the Heart at rest
+with nothing coming, **34k at its busiest** (the pair of Rending Charges winding up, eight spokes
+of cracks, with him on the Heart and tiles falling round you), 32k with the Anchor down and its
+chain on him. Each spoke's cracks are two of the crack model (1.1k each), so eight spokes are
+about 18k: the pair is the heaviest thing in phase 1.
 
 Busiest by estimate: phase 2 with two rifts and a gate in view about 35k, phase 3's Unleash with
 holes and the lower Archive 40-50k. Each phase's busiest moment is measured with `frameProbe` at
