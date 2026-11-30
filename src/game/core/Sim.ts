@@ -477,6 +477,10 @@ const RIFT_TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05];
 const RIFT_BULLET_OUT = 0.4;
 // What stands for a phase comes up out of the floor in this long (its spawnSpotAnim)
 const STOOD_SPOT_TICKS = 90;
+// Each tile a phase's rings take as it begins (BossPhasesDef rings obliterate) shakes this long
+// before it falls: short, so only a band of the floor's shaking at once (each shaking tile's drawn
+// whole, sides and all, and the whole floor at once was over a phone's budget)
+const OBLITERATE_SHAKE = 0.5;
 // A lifted boss (BossPhasesDef lift) rises and sinks over these seconds
 const LIFT_SECONDS = 0.6;
 // A charge's boss (EnemyDef.charge) thrown off it, over these seconds
@@ -20283,7 +20287,7 @@ export class Sim {
             }
         }
         const over = secondsToTicks(rings.obliterate);
-        const shake = secondsToTicks(1);
+        const shake = secondsToTicks(OBLITERATE_SHAKE);
         const back: number[] = [];
         const byTime = new Map<number, number[]>();
         for (let i = 0; i < floor.layout.mask.length; i++) {

@@ -414,6 +414,10 @@ tested in `core/Ocellus.test.ts`:
 - **Devouring** (`phases[i].devours`): 6 s on an island and it starts to go, debris (4346) over it,
   and falls 3 s later, all of it at once (`FloorActionDef` drop `whole`: one piece fewer, not a
   split); it comes back with the floor's rebuild for now. The artefacts are step 9.
+- **The Blade lay flat** on the Heart in phase 2's screenshots: its npc's idle (14946) is
+  `FX_OCELLUS_DEATH_SWORD`, the Blade falling at his death and lying there (the real room's Blade
+  you commune with after the fight). Played as an idle, it lay on its side. It's drawn unanimated
+  now (`idleSeq` -1), standing, 2.3 times its size (the animation's scale), as tall as he is.
 - **His kit in phase 2**: Rift Volley, Discharge, Keeper's Step and Earth (a filler, at Zachariah's
   pace), the hands all the time. Water and the Rending Charges are phases 1, 3 and 4's. Phases 3
   and 4 keep phase 1's kit and the Keeper's look till steps 7 and 8.
@@ -449,6 +453,59 @@ pressure. It never takes the last hitpoint.
 comes down from an Unleash (bind 2.5 s, double); shoot the Siphon's beam's source when you can't
 stand in it.
 
+**Built as** (step 7, 2026-11-30), `content/archiveHeart.ts` (`OCELLUS_ENEMIES` and the attacks
+under "Phase 3"), the fields in `Sim.ts` that do it (section 11's rows 2 and 7), tested in
+`core/Ocellus.test.ts`:
+
+- **The Sundering** (the phase's `threshold`): 7.4 s, untouchable. His reaching form plays the
+  arm growing (14878, the root arm's glow, 4283, on him); 4.6 s in he's the Blade in his root arm
+  (16677, `threshold.form`) playing the rest (14881). The seams shake from 1.6 s and fall as he
+  changes, for good (`FloorActionDef` drop `forever`), and two islands with them (`threshold.devour`:
+  none you're on first, then the farthest; in step 9, the ones with their artefacts). The stones
+  stay; every quadrant still touches the Heart at its corner, so nothing's cut off (tested). The
+  Blade goes as the phase begins (he's holding it). The gates stay open; he devours an island you
+  stay on, as in phase 2.
+- **He walks after you**, 3 tiles a second (`phases[i].walk`), his form's own walk (14849).
+- **Shadow Slash**: a cone swing, 100 degrees and 3.2 out, 0.8 s, the slash (14846) held drawn
+  back till its blow falls (`strikeAt`), damage 9. The cone overlay is the warning, not the big
+  slash spot animation (4335, 3.2k triangles, and the phone's budget); the small one (4337) as it
+  lands. It leaves three void cracks across the wedge (`scars`: round marks 0.7 across, 2.2 out,
+  2 every half second for 4 s, drawn as 4323), not cracks the size of the cone: the floor under a
+  whole cone at 2 a half second was more than anything else in the phase.
+- **Cleave**: a line swing, 2 wide and 9 long, 1.0 s, the superior slash (14848), damage 12, its
+  lightning (4338) down the strip as it lands. It hits all at once, not running out at 15 a
+  second. The stones under its strip fall at once (`shatters`) and are back 8 s later (their
+  rule's `rebuild`); missed, his guard's down 2 s.
+- **A void bolt** (new): his projectile (14850, 4294, 4297, 4293), 0.8 s down where you stood,
+  damage 6, from 4 tiles out. Without something that reaches, a player 9 tiles off had nothing to
+  step for but the entities and the Siphon, and he walks slower than you.
+- **Unleash** (`BossAttackDef.unleash`): 3 s, him rising (14857, 4321 on him), the quadrant shaking
+  from the start, its tiles' edges lit violet (the floor's own bold warning). The real room's
+  unleash glow (4317-4320) was tried and dropped: it's the raid's diagonal wedge, which isn't our
+  quadrants, and 2.8k triangles. As it
+  lands whoever's on it is hit for 11 and put on the nearest floor (the floor's fall takes its
+  share too: about 18 in all), and it's gone for good, with any stones it leaves cut off from the
+  Heart. **The quadrant's the one you're on as it begins** (on a stone or the Heart, the nearest
+  still standing). **An anchor thrown on it during the windup, or standing there as it began,
+  holds it**: it cracks and stays ("The Anchor holds the quadrant!"). Twice a phase at most, never
+  while only two stand, never while you're on an island (its gate's on the quadrant it'd take, and
+  you'd be stranded), and only below 42%. After it, 14861 and his guard down 2 s.
+- **Soul Siphon** (`siphon`): 1 s (14855), half your hitpoints (never the last) torn into a
+  fragment flung over 1 s to the standing floor farthest from you (an island's only if its gate's
+  open), drifting back to him at 1.5 tiles a second. Walked into, it's your hitpoints back (4314);
+  reaching him, he heals ten times what it held, never past the top of the phase. Every 12 s at
+  most, in phases 3 and 4. It's damage through armour, so it counts in a task's damage.
+- **The void entities**: one every 20 s at most (`spaced`), thrown onto the middle of a quadrant
+  you're not on (`summon.thrown.onGroups`). The **Void Rift** (16678, 60 hitpoints) bursts 3 round
+  for 10 eight seconds after it lands, its reach outlined in red and filling; shot down, it
+  doesn't. The **Void Siphon** (16679, 80) beams to him (the voidflare's heal, 4303, laid along it),
+  healing him 20 a second, unless you stand across the beam: then it heals you 1 a second and him
+  nothing. It's gone 16 s after it lands. Both are aimed at by your crossbows as anything nearer
+  than him is (a flare's never aimed at; one to shoot down is). The Augmenter's hard mode's.
+- **His kit in phase 3**: Shadow Slash, Cleave, the void bolt, Unleash, Soul Siphon and the
+  entities, tempo 0.85. Phase 1's and 2's attacks are their own phases' now (each attack's
+  `phases`).
+
 ### 7.4 Phase 4: Ascension
 
 Obliteration, the kneel into phase 4: "Run." Everything falls from the rim inwards over 4 s but the
@@ -475,6 +532,41 @@ floor holds and he dies in about 45 s. The Anchor is the phase.
 rebuilds from the Heart outwards (`raise`, tile by tile), the islands' shelves rising out of the
 void: the Archive kept.
 
+**Built as** (step 8, 2026-11-30), as phase 3's, with section 11's rows 5 and 14:
+
+- **Obliteration** (the threshold, 4.5 s, "Run.", unleash in on him): every tile farther than
+  5.5 from the Heart's middle falls from the edge in over 5 s, each shaking only half a second
+  first, for good (`rings`, `ArenaFloor.doom`),
+  the last two islands with them, and **the seams within the disc come back up**: with the cross
+  cut out of it the disc was four corners joined at the Heart's. **A quadrant lost in phase 3
+  stays lost**, its part of the disc too (`keepLost`): mistakes compound, as section 9 says. The
+  disc's 11 across, not 9: four rings of 12 s make the design's "about 50 s" with nothing done.
+- **Lifted** (`lift`, `BossState.lift`): he's put over the Heart's middle, idle high (14841),
+  drawn 2.5 tiles up (rising and sinking over 0.6 s), and takes a fifth of every hit, not the
+  design's quarter (the first tuning pass: phase 4 was the careful bot's easiest). He doesn't
+  walk.
+- **The rings**: 12 s after the threshold, then every 12 s, the next ring in (radii 5.5, 4.5, 3.5,
+  then the Heart) shakes 3 s (falling debris, 4346, here and there over it) and falls for good. Whoever's on it is
+  put on the nearest floor and hurt, as for any fall. **The Heart's the last**: as it goes, he's
+  ascended, and the run's lost to it (`Sim.endCause` "ascension", the results saying "He ascended.
+  The void has taken you."). Anchors don't hold what's going for good.
+- **The drag-down**: the Anchor thrown within 5 of the point under him brings him down for 4 s
+  (on the ground, his guard down, so a hit's twice his whole, not a fifth) and gives back the
+  ring the void last took (one shaking stays, and its 12 s start again). It binds him too when
+  it's within 4 of his middle, as anywhere.
+- **Void Chains**: a ground attack on the middle of your tile (`spots` `tile`), 0.8 round, 1.2 s,
+  six times (`chain`), the telegraph (4340) circling there and the crash (4339), damage 8. Each
+  crash cracks its tile (`rends` on a round mark), so a tile marked twice falls: step on.
+- **The Beam**: a line swing from under him through you, 2 wide and 16 long, 1.2 s (14850, 4294 on
+  him), damage 16, its impact (4293) down the strip. It comes on its own, and straight after a
+  chain's last crash (`follow`), so the two are read together.
+- **Soul Siphon** as phase 3's, its fragment on the disc's far side; and phase 3's void bolt.
+  Tempo 0.8.
+- **His death**: 6 s (`fallSeconds`) for his death (14872) with its spot animation (4274) and the
+  Blade's drop (4280) on him, while the floor comes back from the Heart out over 4.5 s
+  (`BossDef.fallRebuild`), all of it, the islands and the bridge too. The islands' shelves are the
+  map's, not the floor's: they never went.
+
 ### 7.5 The dodge arithmetic
 
 The Archivist moves 4 tiles a second, radius 0.35. Every warning leaves a person's reaction (a
@@ -488,11 +580,12 @@ quarter of a second) over what the step takes, as `awakened-vardorvis.md` asks:
 | The Hand, near the Heart | its middle moves slower than you                  | —      | always                   | —           |
 | Rift Volley (each bolt)  | 0.4 + 0.35 sideways                               | 0.19 s | 1.2 s, then 0.25 s apart | keep moving |
 | Discharge                | a hand's gap, or out of the ring's way            | —      | 1.0 s                    | —           |
-| Shadow Slash             | out of a 3.2 cone from 2 tiles                    | 0.46 s | 0.8 s                    | 0.34 s      |
+| Shadow Slash             | out of a 3.2 cone from 2 tiles                    | 0.39 s | 0.8 s                    | 0.41 s      |
 | Cleave                   | 1 + 0.35 sideways                                 | 0.34 s | 1.0 s                    | 0.66 s      |
+| Void bolt                | 0.45 + 0.35 sideways                              | 0.2 s  | 0.8 s                    | 0.6 s       |
 | Unleash                  | at most 6 tiles to a stone, the Heart or the gate | 1.5 s  | 3.0 s                    | 1.5 s       |
-| Void Chain               | a tile                                            | 0.25 s | 1.2 s                    | 0.95 s      |
-| The Beam                 | 0.8 + 0.35 sideways                               | 0.29 s | 1.2 s                    | 0.91 s      |
+| Void Chain               | 0.8 + 0.35 from its tile's middle                 | 0.29 s | 1.2 s                    | 0.91 s      |
+| The Beam                 | 1 + 0.35 sideways                                 | 0.34 s | 1.2 s                    | 0.86 s      |
 
 The Hand is the one that can't be outrun at the rim (its tip moves 8.7 tiles a second there): it's
 crossed, not fled, and its notch and the gates are the ways over.
@@ -575,6 +668,31 @@ and 11 of 24 reacting: without artefacts or fragments yet, the gates are only an
 bot's no better for them. At the design's 50 degrees a second the Hand hit the careful bot three
 to nine times a fight; at 40 it's one to four. A tick as a whole island (49 tiles) or a quadrant
 (107) falls is about 1 ms (the flow fields worked out again), 0.1 ms on most.
+
+**The whole fight's first pass** (steps 7 and 8, `MAP=ocellus META=max ARMOURY=max DODGE=1`,
+his hitpoints 16,000 to **28,000**, phases at the same shares, so phase 1 7,840, phase 2 7,840,
+phase 3 8,400, phase 4 3,920):
+
+| Bot (seeds)                 | Wins                 | Where it ends                                  |
+| --------------------------- | -------------------- | ---------------------------------------------- |
+| `GOD=1` (20)                | 20, **4:56** average | 4:35 to 5:19; phases about 80, 72, 86 and 65 s |
+| Careful (40)                | **25 (62%)**         | 14 die in phase 3, 1 in phase 4                |
+| Reacting, `REACT=0.25` (80) | **1 (1.3%)**         | 49 die in phase 2, 28 in phase 3, 2 in phase 4 |
+| `ANCHOR=never` (20)         | **0**                | 13 die in phase 3; 7 reach phase 4 and ascend  |
+| `GATES=never`, careful (20) | 11 (55%)             | (before the last damage pass)                  |
+
+The reacting bot's on target; the careful one isn't, far above 15-25%. What kills it is phase 3
+(damage piling up between Soul Siphons); **phase 4 almost never does**: it dodges every chain and
+beam (it reacts at once), drags him down about five times a phase and loses at most a ring or
+two, as the design's arithmetic says it should. Two damage passes (phases 3 and 4's attacks up
+by about a fifth, the Siphon every 12 s and drifting faster, the chains and the Beam wider, the
+Beam after the chains, a fifth of each hit while he's up) moved it from 62% to 62%; quickening
+phases 3 and 4 (tempo 0.8 and 0.75) took it to 47% but the reacting bot to 0 of 80, so that was
+put back. The gap between the bots is phase 2's (the Hand) for the reacting bot and nothing in
+particular for the careful one. Step 11 needs a lever that costs the careful bot more than a
+person: phase 4 is where the design has room (the rings every 10 or 11 s, fewer rings, the
+drag-down giving back a ring only when he's bound too), or phase 3's Siphon not given back by a
+fetch in full. The tick's 0.05 to 0.13 ms on average with phases 3 and 4 in.
 
 ### Hard mode
 
@@ -662,6 +780,16 @@ them: a phase's own form, threshold, hands and islands it devours (`BossPhasesDe
 `look`, `threshold`, `hands`, `devours`), each form baking its own seqs (`EnemyDef.lookSeqs`),
 `BossAttackDef.discharge`, and a floor group dropped whole (`FloorActionDef` drop `whole`).
 
+**Built in steps 7 and 8**: row 2 (`BossAttackDef.unleash`, `FloorActionDef` drop `forever`,
+`BossPhasesDef` `rings`, `ArenaFloor.doom`, `spare`, `raiseTiles`, `cutOff`), row 5
+(`BossPhasesDef` `lift`, `BossState.lift`, the view's height), row 7 (`BossAttackDef.siphon`,
+`Sim.fragments`), row 14 (`Sim.endCause`, the results' words) and of row 15 Unleash, the
+fragments, the stones, the drag-down and the rings (`escapeFloor`, `walkVia`, `fetchFragment`,
+`voidStand`, `anchorPress`). New beside them: a phase's `walk`, its threshold's `form`, `floor`
+and `devour`, `shatters`, `scars`, `spaced`, `summon.thrown.onGroups`, `EnemyDef.siphons`,
+`bursts.shootable`, `BossDef.fallRebuild` and a ground mark's `tile` spot. `docs/DEVELOPMENT.md`
+has them.
+
 Co-op: section 15 asks. If it's in, portals need the movement prediction to know them (or to be
 corrected as on ice), each hero's Anchor is their own, Unleash takes the quadrant most of the party
 is on, the fragment is the hero's own, and everything that hits where a player stands goes through
@@ -704,6 +832,16 @@ Discharge's warning and its ring, **41k at its busiest** (on the rim by the nort
 its portals and the island in view, his rift by him), 27k on an island. The portals are the
 orange safe portal (4272, 1.7k) at each mouth, his rift the same tinted purple; the hands and the
 ring are drawn on the floor, not as models.
+
+**Measured in phases 3 and 4** (steps 7 and 8, `frameProbe` at 844 × 390): 35k with a Shadow
+Slash winding up by the Heart, **40k at phase 3's busiest** (an Unleash's quadrant shaking with
+the stones and the Heart in view), 30k with a Void Rift and a Void Siphon's beam up, 31k with a
+ring of the disc shaking and him lifted, 20k on the disc after it. **Obliteration was 81k to 100k**
+(every tile past the disc shaking a second and then falling with its chips and dust at once):
+each shakes half a second now, over 5 s not 4, and only one in four of what goes for good
+(`ArenaFloor.lost`) throws up chips, dust and grit (`FloorView`'s `MANY_SHARE`), which brought it to
+**46k at its peak**, sampled every second through it. The real room's unleash glow (4317-4320,
+2.8k) isn't used (7.3).
 
 Busiest by estimate before it was built: phase 2 with two rifts and a gate in view about 35k, phase 3's Unleash with
 holes and the lower Archive 40-50k. Each phase's busiest moment is measured with `frameProbe` at

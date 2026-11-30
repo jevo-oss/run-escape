@@ -1128,6 +1128,11 @@ function toLatePhase(sim: Sim, boss: Enemy, phase: number): void {
     for (let p = boss.bossState!.phase!.index + 2; p <= phase; p++) {
         toPhase(sim, boss, p);
     }
+    // Phase 4's Obliteration still falling a moment after its threshold: all of it gone
+    if (phase === 4) {
+        run(sim, 1.5);
+        quiet(sim, boss);
+    }
     sim.hands = [];
     sim.anchors = [];
     sim.fragments = [];
@@ -1457,9 +1462,6 @@ describe("Ocellus, phase 4", () => {
         const sim = createSim();
         const boss = startFight(sim);
         toLatePhase(sim, boss, 4);
-        // The last of it falls a moment after his threshold
-        run(sim, 1);
-        quiet(sim, boss);
         const floor = sim.floor!;
         const disc = rings().radii[0];
         let outside = 0;

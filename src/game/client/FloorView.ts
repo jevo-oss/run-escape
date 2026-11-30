@@ -114,6 +114,9 @@ const CHIPS = 3;
 const CHIP_SPREAD = 0.9;
 const CHIP_SCALE = 0.45;
 const FALL_DUST_SHARE = 2;
+// Of tiles going for good, which go in hundreds at once, one in so many throws up chips, dust and
+// grit (a phone's budget)
+const MANY_SHARE = 4;
 // A tile beside a hole has its thickness drawn: the slab again under it, each one a slab's
 // thickness lower and darker, down into the dark
 const SLAB_THICKNESS = 0.13;
@@ -521,6 +524,9 @@ export class FloorView {
                 actors.draw(model, rest, 0, x, ground + (1 - t) * RESTORE_DEPTH, y, turn, options);
                 continue;
             }
+            // What's going for good (ArenaFloor.lost) goes in hundreds at once (the void's rings,
+            // an unleash): its chips, dust and grit on only a share of them
+            const many = floor.lost[i] ? MANY_SHARE : 1;
             // Gone: tumbling down into the dark with its chips
             if (dropAt !== -1 && tick >= dropAt) {
                 const since = now - dropAt;
@@ -539,12 +545,12 @@ export class FloorView {
                         options.roll = roll + over * Math.sin(phase * Math.PI * 2);
                         actors.draw(model, rest, 0, x, ground + depth, y, turn, options);
                     }
-                    if (rock) {
+                    if (rock && share % many === 0) {
                         this.drawChips(actors, rock, x, y, ground, t, fade, phase, tick - dropAt);
                     }
                     // Its material's dust (FloorSkinDef.material), or the floor's
                     const fallFx = this.materialFx(material?.fall);
-                    if (fallFx && share % FALL_DUST_SHARE === 0) {
+                    if (fallFx && share % (FALL_DUST_SHARE * many) === 0) {
                         this.reset();
                         this.drawOnce(
                             actors,
@@ -556,7 +562,7 @@ export class FloorView {
                             phase,
                             fallFx.scale * w,
                         );
-                    } else if (!fallFx && fallDust && share % FALL_DUST_SHARE === 0) {
+                    } else if (!fallFx && fallDust && share % (FALL_DUST_SHARE * many) === 0) {
                         this.reset();
                         this.drawOnce(actors, fallDust, x, ground, y, tick - dropAt, phase, 1);
                     }
@@ -574,7 +580,7 @@ export class FloorView {
                 this.edgeLight(light, style, t);
                 this.drawTile(actors, x, ground + sag + tremor.lift, y, tremor.turn, edged, lift);
                 this.drawGlow(actors, slab, rising, x, ground + sag, y, t, light);
-                if (rock && t > GRIT_FROM && share % GRIT_SHARE === 0) {
+                if (rock && t > GRIT_FROM && share % (GRIT_SHARE * many) === 0) {
                     this.drawGrit(actors, rock, x, y, ground + sag, seconds, phase);
                 }
                 continue;

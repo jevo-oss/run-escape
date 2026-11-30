@@ -616,7 +616,9 @@ const VOID_BOLT: BossAttackDef = {
     wave: { reach: 30 },
 };
 
-// Unleash: he rises, and the quadrant you're on glows end to end and shakes for 3 s, then falls
+// Unleash: he rises, and the quadrant you're on lights up end to end (the floor's bold warning:
+// the real room's unleash glow, 4317-4320, is its diagonal wedge, not our quadrants, and 2.8k
+// triangles) and shakes for 3 s, then falls
 // for the rest of the fight (with any stones it leaves cut off). At most 6 tiles to a stone, the
 // Heart or its gate: 1.5 s. An anchor thrown on it meanwhile (or standing there as it began)
 // holds it: it cracks and stays. Twice a phase at most, never while only two stand. Slow to come
@@ -638,7 +640,6 @@ const UNLEASH: BossAttackDef = {
         groups: QUADRANTS,
         keep: 2,
         most: 2,
-        spotAnims: OCELLUS_SPOTS.unleashArena,
         outSeq: OCELLUS_SEQS.unleashOut,
         anchoredMessage: "The Anchor holds the quadrant!",
     },
@@ -1040,10 +1041,10 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                             radii: RING_RADII,
                             every: 12,
                             warn: 3,
-                            obliterate: 4,
+                            obliterate: 5,
                             keepLost: QUADRANTS,
                             cause: "ascension",
-                            spotAnim: OCELLUS_SPOTS.debrisFalling,
+                            spotAnim: OCELLUS_SPOTS.debris,
                             message: "The Heart's going! Drag him down!",
                         },
                         lift: {

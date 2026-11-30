@@ -163,7 +163,7 @@ export const OCELLUS_SPOTS = {
     voidDrop: 4301,
     voidImpact: 4300,
     voidHeal: 4303,
-    debrisFalling: 4347,
+    debrisIdle: 4347,
     death: 4274,
     deathCrack: 4276,
     swordDrop: 4280,

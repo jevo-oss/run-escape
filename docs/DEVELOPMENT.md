@@ -1452,6 +1452,33 @@ A boss's fight is in its `BossDef` and `BossAttackDef`, with no boss named in `S
       warning and ring; the HUD's boss bar has the charge's bar under it (`BossView.fight.charge`).
       The bot's read is `bladeFightMove` and `handPlan` (`bossReads.ts`); `GATES=never` never takes
       a gate.
+    - Ocellus's phases 3 and 4. A phase can start walking (`walk`, tiles a second), take its new
+      form partway through its threshold (`threshold.form`, playing `formSeq`), act on the floor as
+      it begins (`threshold.floor`, its `delay`s kept) and take so many of its `devours` groups at
+      once (`threshold.devour`). `BossAttackDef.unleash` takes the floor group its target stands on
+      (`startUnleash`: the tiles doomed from the start, `ArenaFloor.doom`), unless an anchor stands
+      on it during the windup (`windup.anchored`: `ArenaFloor.spare` cracks it instead), dropping
+      with it whatever it cuts off from the middle (`ArenaFloor.cutOff`); `attackOpen` keeps it to
+      `most` a phase and never below `keep`, nor while its target's on an island. `siphon` tears a
+      share of the target's hitpoints into a `SoulFragment` (`Sim.fragments`) flung to the farthest
+      standing floor of its groups (an island only through an open gate), drifting back to the
+      boss: caught, it heals its hero; reaching the boss, the boss (to its phase's top,
+      `phaseTop`). A line swing's `shatters` drops a group's tiles under its strip, a cone swing's
+      `scars` leaves lingering round marks across its wedge, `spaced` keeps a group of attacks so
+      many seconds apart, and a summon's `thrown.onGroups` lands it on a group no hero's on.
+      `EnemyDef.siphons` beams to its summoner, healing it unless a hero's across the beam
+      (`stepSiphonBeams`), and `bursts.shootable` makes a flare one to shoot down. A phase's
+      `rings` drop all but a disc as it begins (from the edge in, for good, `ArenaFloor.lost`) and
+      then a ring at a time on a clock (`stepVoidRings`); the last is the middle's, and the run's
+      lost (`ascend`, `Sim.endCause`, the results' "ui.result.ascension"). Its `lift` has the boss
+      up over the middle (`BossState.lift`, `isLifted`, `liftHeight` for the view), taking `share`
+      of each hit, dragged down by an anchor within `reach` (`dragDown`: guard down, the last
+      ring back, `ringBack`). `BossDef.fallRebuild` brings the floor back from the middle out as a
+      final boss falls (stepped through the fall). A ground mark's `tile` spot is the middle of the
+      player's tile, and `rends` on a round mark rends the tile under it. The bot's reads are in
+      `anchorFightMove`: `escapeFloor` and `walkVia` (a walk over floor that's still there),
+      `fetchFragment`, `voidStand`, and the drag-down in `anchorPress`; `TRACE=1` prints where the
+      bot and its boss are every 2 s.
 - A map's `music` names an OSRS track, and its recording (from the OSRS Wiki) goes in
   `src/media/music` as the name in lower case with underscores: `the_bane_of_ashihama.ogg` for
   Phosani's Nightmare. `GameClient` finds the files with a glob, so a track can be named before
