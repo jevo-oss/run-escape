@@ -42,7 +42,7 @@ import { SOLID_FLAGS } from "./world/ArenaGrid";
 import { makeGrid } from "./world/testGrid";
 
 // Ocellus on the Archive's Heart, as far as it's built (docs/design/ocellus.md, 13: the hero and
-// the crossbows, the arena, phase 1 and the Anchor). On the real map, built without the cache as
+// the crossbows, the arena, the Anchor and his four phases). On the real map, built without the cache as
 // its own test does. Each warning's tested as a person meets it: a quarter of a second to react
 // (REACT), then the step the design's 7.5 says, at the Archivist's pace, and clear of it.
 
@@ -264,7 +264,7 @@ describe("Ocellus, phase 1", () => {
         expect(phases.phases.map((p) => p.until)).toEqual([0.72, 0.44, 0.14, undefined]);
         expect(phases.barPerPhase).toBe(true);
         expect(phases.threshold?.seconds).toBe(2.4);
-        expect(ocellus().hp).toBe(16000);
+        expect(ocellus().hp).toBe(OCELLUS_HITPOINTS);
     });
 
     test("the Hooded Figure becomes him on the Heart; the bridge falls behind you, for good", () => {
@@ -1150,7 +1150,9 @@ describe("Ocellus, phase 3", () => {
         const stones = floor.layout.groups.get("stones")!;
         expect(goneFor(sim, seams)).toBe(true);
         expect(noneGone(sim, stones)).toBe(true);
-        const islands = ["ne", "nw", "se", "sw"].map((c) => floor.layout.groups.get(`island_${c}`)!);
+        const islands = ["ne", "nw", "se", "sw"].map(
+            (c) => floor.layout.groups.get(`island_${c}`)!,
+        );
         expect(islands.filter((tiles) => goneFor(sim, tiles))).toHaveLength(2);
         run(sim, 15);
         expect(goneFor(sim, seams)).toBe(true);
@@ -1181,7 +1183,7 @@ describe("Ocellus, phase 3", () => {
                 "Void Siphon",
             ].sort(),
         );
-        expect(names(4)).toEqual(["Soul Siphon", "The Beam", "Void Chains"]);
+        expect(names(4)).toEqual(["Soul Siphon", "The Beam", "Void Bolt", "Void Chains"]);
         expect(names(1)).not.toContain("Cleave");
     });
 
@@ -1246,8 +1248,8 @@ describe("Ocellus, phase 3", () => {
         run(sim, REACT);
         expect(hitBy(sim, cleave.windup, 1, 0)).toBe(false);
         // Its inner stone, which the strip runs over
-        const stones = sim.floor!.layout.groups
-            .get("stones_s")!
+        const stones = sim
+            .floor!.layout.groups.get("stones_s")!
             .filter((i) => M.y - sim.floor!.tileOf(i).y < 8);
         run(sim, 0.1);
         expect(goneFor(sim, stones)).toBe(true);
@@ -1337,7 +1339,9 @@ describe("Ocellus, phase 3", () => {
         // and what's left is still joined to the Heart
         const floor = sim.floor!;
         const heart = floor.layout.groups.get("heart")!;
-        const islands = ["ne", "nw", "se", "sw"].flatMap((c) => floor.layout.groups.get(`island_${c}`)!);
+        const islands = ["ne", "nw", "se", "sw"].flatMap(
+            (c) => floor.layout.groups.get(`island_${c}`)!,
+        );
         expect(floor.cutOff([], [...heart, ...islands])).toEqual([]);
     });
 
@@ -1354,7 +1358,9 @@ describe("Ocellus, phase 3", () => {
         expect(sim.player.hp).toBe(hp - Math.floor(hp / 2));
         expect(sim.fragments).toHaveLength(1);
         const fragment = sim.fragments[0];
-        expect(Math.hypot(fragment.x - sim.player.x, fragment.y - sim.player.y)).toBeGreaterThan(12);
+        expect(Math.hypot(fragment.x - sim.player.x, fragment.y - sim.player.y)).toBeGreaterThan(
+            12,
+        );
         run(sim, 1.1);
         place(sim, fragment.x, fragment.y);
         run(sim, 0.05);
@@ -1490,7 +1496,7 @@ describe("Ocellus, phase 4", () => {
         expect(goneFor(sim, ne)).toBe(true);
     });
 
-    test("lifted, he takes a quarter of a hit; an anchor under him drags him down 4 s, open", () => {
+    test("lifted, he takes a share of a hit; an anchor under him drags him down 4 s, open", () => {
         const sim = createSim();
         const boss = startFight(sim);
         toLatePhase(sim, boss, 4);
@@ -1505,11 +1511,12 @@ describe("Ocellus, phase 4", () => {
         expect(sim.dragDowns).toBe(1);
         const down = boss.hp;
         sim.damageEnemy(boss, 400, 0, boss.x, boss.y, 0);
-        // Grounded and open: four times a quarter, and twice that (give or take what's added
+        // Grounded and open: his whole over the share, and twice that (give or take what's added
         // to every hit)
+        const share = ocellus().boss!.phases!.phases[3].lift!.share;
         const ratio = (down - boss.hp) / lifted;
-        expect(ratio).toBeGreaterThan(6);
-        expect(ratio).toBeLessThan(10);
+        expect(ratio).toBeGreaterThan((2 / share) * 0.75);
+        expect(ratio).toBeLessThan((2 / share) * 1.25);
         run(sim, 4.1);
         expect(sim.isLifted(boss)).toBe(true);
     });

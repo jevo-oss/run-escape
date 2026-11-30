@@ -1219,7 +1219,13 @@ export class BossFightView {
         const ctx = overlay.ctx;
         for (const enemy of sim.enemies) {
             const bursts = enemy.def.bursts;
-            if (!bursts?.shootable || enemy.dead || enemy.flung || enemy.burstTick === 0) {
+            if (
+                !bursts?.shootable ||
+                bursts.radius <= 0 ||
+                enemy.dead ||
+                enemy.flung ||
+                enemy.burstTick === 0
+            ) {
                 continue;
             }
             const fuse = bursts.fuse * TICKS_PER_SECOND;

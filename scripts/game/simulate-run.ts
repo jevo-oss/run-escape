@@ -28,6 +28,7 @@
 //   SMITE=0 ...      # never presses a fight's button (MapDef.fight.ability); by default it does
 //   ANCHOR=never ... # the same, said as Ocellus's design says it (his Anchor)
 //   GATES=never ...  # a fight with gates to take (Ocellus's islands): never takes one
+//   TRACE=1 ...      # where the bot and its boss are, every 2 s of a fight
 //                    # whenever the boss's guard is down (BossDef.guard) and it's in reach
 //   MAP=tombs_of_amascut ...   # the Tombs of Amascut, the whole raid (tombsBot.ts)
 //   INVOCATIONS=run_glass_cannon,run_blood_moon MAP=desert ...  # a run's invocations, on a map
@@ -2203,6 +2204,24 @@ function runOnce(characterId: string, seed: number, gauntlet?: GauntletFightOpti
         while (recentHits.length > 0 && recentHits[0].tick < sim.tick - 30 * TICKS_PER_SECOND) {
             recentHits.shift();
         }
+        // TRACE=1: where the bot and its boss are, every couple of seconds of a fight
+        if (process.env.TRACE === "1" && sim.tick % (2 * TICKS_PER_SECOND) === 0) {
+            const boss = sim.shownBoss;
+            const p = sim.player;
+            const tile = sim.floor?.index(Math.floor(p.x), Math.floor(p.y)) ?? -1;
+            const group = sim.floor
+                ? [...sim.floor.layout.groups].find(([, t]) => t.includes(tile))?.[0]
+                : undefined;
+            console.log(
+                `  ${formatClock(sim.seconds)} at ${p.x.toFixed(1)},${p.y.toFixed(1)} ${group ?? "-"}` +
+                    ` hp ${p.hp}` +
+                    (boss
+                        ? ` boss ${boss.x.toFixed(1)},${boss.y.toFixed(1)} hp ${boss.hp}` +
+                          ` ${boss.bossState?.windup?.attack.name ?? ""}`
+                        : "") +
+                    ` frags ${sim.fragments.length} alive ${sim.enemies.filter((e) => !e.dead).length}`,
+            );
+        }
         if (sim.seconds >= nextReport) {
             nextReport += REPORT_SECONDS;
             const alive = sim.enemies.filter((e) => !e.dead).length;
@@ -2273,7 +2292,13 @@ function runOnce(characterId: string, seed: number, gauntlet?: GauntletFightOpti
                     : "") +
                 (sim.map.features?.gates
                     ? `, ${sim.portalsTaken} gates, ${sim.boltsThroughRifts} bolts back through rifts, ` +
-                      `${sim.refusals} refused, ${sim.islandsDevoured} islands devoured`
+                      `${sim.refusals} refused, ${sim.islandsDevoured} islands devoured, ` +
+                      `${sim.unleashesLanded} unleashed (${sim.unleashesHeld} held), ` +
+                      `${sim.fragmentsCaught}/${sim.fragmentsCaught + sim.fragmentsLost} fragments, ` +
+                      `${sim.stonesShattered} stone tiles shattered, ${sim.beamHealed} siphoned ` +
+                      `(${sim.beamBlocked} s stood in), ${sim.ringsTaken} rings taken, ` +
+                      `${sim.ringsBack} back, ${sim.dragDowns} drag-downs` +
+                      (sim.endCause ? `, lost to ${sim.endCause}` : "")
                     : ""),
         );
         if (phaseTicks.length > 1 || sim.map.fight?.strikeReach !== undefined) {

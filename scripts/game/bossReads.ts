@@ -1364,6 +1364,9 @@ const ANCHOR_STAND = 0.6;
 // to be stepped between: from the pocket's inner edge to his spells' reach
 const KEEP_NEAR = 5;
 const KEEP_FAR = 8.5;
+// Up over the Heart (phase 4), as far from under him as the bot stands, inside the drag-down's
+// reach
+const LIFT_FAR = 4.2;
 // Where to look for a spot clear of everything: so many rings out, so many angles round
 const POCKET_RINGS = [0.5, 1, 1.5, 2, 2.6, 3.3, 4.2];
 const POCKET_TURNS = 24;
@@ -1424,6 +1427,53 @@ function ocellusDanger(
         const side = Math.abs((x - boss.x) * -windup.dirY + (y - boss.y) * windup.dirX);
         if (along > 0 && side < (windup.attack.radius ?? 0.35) + radius + margin) {
             return true;
+        }
+    }
+    // Phase 3's and 4's: a swing's wedge or strip winding up (his Shadow Slash, Cleave, the Beam)
+    if (windup?.attack.kind === "swing") {
+        const attack = windup.attack;
+        const dx = x - boss.x;
+        const dy = y - boss.y;
+        const line = attack.line;
+        if (line) {
+            const along = dx * windup.dirX + dy * windup.dirY;
+            const side = Math.abs(dx * -windup.dirY + dy * windup.dirX);
+            if (
+                along > -radius - margin &&
+                along < line.length + radius &&
+                side < line.width / 2 + radius + margin
+            ) {
+                return true;
+            }
+        } else if (attack.cone !== undefined) {
+            const away = Math.hypot(dx, dy);
+            const reach = (attack.radius ?? 2) + radius + margin;
+            const along = away > 0.001 ? (dx * windup.dirX + dy * windup.dirY) / away : 1;
+            const half =
+                attack.cone / 2 + Math.asin(Math.min(1, (radius + margin) / Math.max(away, 0.5)));
+            if (away < reach && (away < boss.radius + radius || along >= Math.cos(half))) {
+                return true;
+            }
+        }
+    }
+    // A round mark still to land, or lingering (his chains, the slash's cracks)
+    for (const hazard of sim.hazards) {
+        if (hazard.strip || hazard.endTick === -1 || hazard.attack.ground?.safe) {
+            continue;
+        }
+        const live = hazard.landTick >= sim.tick || hazard.lingerEnd > sim.tick;
+        if (live && Math.hypot(x - hazard.x, y - hazard.y) < hazard.radius + radius + margin) {
+            return true;
+        }
+    }
+    // What bursts where it stands (a Void Rift)
+    for (const enemy of sim.enemies) {
+        const bursts = enemy.def.bursts;
+        if (bursts?.shootable && !enemy.dead) {
+            const reach = bursts.radius + radius + margin;
+            if (Math.hypot(x - enemy.x, y - enemy.y) < reach) {
+                return true;
+            }
         }
     }
     // Phase 2's: a hand sweeping round, a discharge's ring still to pass, his rift's bolts
@@ -1498,6 +1548,254 @@ function clearSpot(
     return best;
 }
 
+// ---- Phases 3 and 4 of Ocellus's: a walk across what's left, his fragments, the rings ----
+
+// Tiles a walk's BFS looks through, at most, and how much later than the walk gets there a tile
+// that's going may fall and still be walked over
+const WALK_SEARCH = 2400;
+const WALK_SPARE = 0.35;
+
+// The way to a tile across the floor that holds (4-way, by its tiles, through ones still to fall
+// if they'll be there till the walk's over them): the next spot to head for, the farthest along it
+// that can be walked to straight. goal: whether a tile's where it's going; undefined when it can't
+// be got to.
+function walkVia(sim: Sim, goal: (i: number) => boolean): Point | undefined {
+    const floor = sim.floor;
+    const player = sim.player;
+    if (!floor) {
+        return undefined;
+    }
+    const start = floor.index(Math.floor(player.x), Math.floor(player.y));
+    if (start < 0) {
+        return undefined;
+    }
+    const from = new Int32Array(floor.layout.mask.length).fill(-2);
+    const steps = new Int32Array(floor.layout.mask.length);
+    from[start] = -1;
+    const queue = [start];
+    let found = -1;
+    for (let head = 0; head < queue.length && head < WALK_SEARCH; head++) {
+        const i = queue[head];
+        if (goal(i)) {
+            found = i;
+            break;
+        }
+        const x = i % floor.sizeX;
+        const y = Math.floor(i / floor.sizeX);
+        for (const [nx, ny] of [
+            [x + 1, y],
+            [x - 1, y],
+            [x, y + 1],
+            [x, y - 1],
+        ]) {
+            if (nx < 0 || ny < 0 || nx >= floor.sizeX || ny >= floor.sizeY) {
+                continue;
+            }
+            const n = nx + ny * floor.sizeX;
+            if (from[n] !== -2 || !floor.layout.mask[n] || floor.isGone(n, sim.tick)) {
+                continue;
+            }
+            if (sim.grid.isSolid(floor.x0 + nx, floor.y0 + ny)) {
+                continue;
+            }
+            // Going: only if it'll still be there as the walk's over it
+            const at = floor.dropAt[n];
+            const there = sim.tick + ((steps[i] + 1) / WALK_PACE + WALK_SPARE) * TICKS_PER_SECOND;
+            if (floor.dropWarnAt[n] !== -1 && at <= there) {
+                continue;
+            }
+            from[n] = i;
+            steps[n] = steps[i] + 1;
+            queue.push(n);
+        }
+    }
+    if (found < 0) {
+        return undefined;
+    }
+    const path: number[] = [];
+    for (let i = found; i !== -1; i = from[i]) {
+        path.push(i);
+    }
+    path.reverse();
+    // The farthest of its first few tiles that's a straight walk off the player
+    let next = path[Math.min(1, path.length - 1)];
+    for (let k = Math.min(path.length - 1, 6); k >= 1; k--) {
+        const tile = floor.tileOf(path[k]);
+        if (straightOver(sim, tile.x + 0.5, tile.y + 0.5)) {
+            next = path[k];
+            break;
+        }
+    }
+    const tile = floor.tileOf(next);
+    return { x: tile.x + 0.5, y: tile.y + 0.5 };
+}
+
+// Whether the straight walk to a spot stays on the floor (gone or not yet), never through a hole
+function straightOver(sim: Sim, x: number, y: number): boolean {
+    const floor = sim.floor!;
+    const player = sim.player;
+    const length = Math.hypot(x - player.x, y - player.y);
+    for (let d = 0; d <= length; d += 0.25) {
+        const t = length < 0.01 ? 1 : d / length;
+        const px = player.x + (x - player.x) * t;
+        const py = player.y + (y - player.y) * t;
+        for (const [ox, oy] of [
+            [0, 0],
+            [0.3, 0],
+            [-0.3, 0],
+            [0, 0.3],
+            [0, -0.3],
+        ]) {
+            const i = floor.index(Math.floor(px + ox), Math.floor(py + oy));
+            if (
+                i < 0 ||
+                floor.isGone(i, sim.tick) ||
+                sim.grid.isSolid(Math.floor(px + ox), Math.floor(py + oy))
+            ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// Off a tile that's going (his unleash on the quadrant, the void's ring, a crack): the nearest
+// floor that holds, walked to over what's still there long enough
+function escapeFloor(sim: Sim, boss: Enemy): Point | undefined {
+    const floor = sim.floor;
+    const player = sim.player;
+    if (!floor) {
+        return undefined;
+    }
+    const i = floor.index(Math.floor(player.x), Math.floor(player.y));
+    if (i < 0 || floor.dropWarnAt[i] === -1) {
+        return undefined;
+    }
+    const to = walkVia(sim, (j) => {
+        const tile = floor.tileOf(j);
+        const x = tile.x + 0.5;
+        const y = tile.y + 0.5;
+        return (
+            floor.dropWarnAt[j] === -1 &&
+            !ocellusDanger(sim, boss, x, y, 0.2) &&
+            Math.hypot(x - boss.x, y - boss.y) > boss.radius + 1
+        );
+    });
+    return to && stepTo(sim, to);
+}
+
+function stepTo(sim: Sim, to: Point): Point {
+    const player = sim.player;
+    const length = Math.max(0.001, Math.hypot(to.x - player.x, to.y - player.y));
+    return length < 0.1
+        ? { x: 0, y: 0 }
+        : { x: (to.x - player.x) / length, y: (to.y - player.y) / length };
+}
+
+// A fragment of theirs (BossAttackDef.siphon) out on the floor: the way to it, through a gate if
+// it's on an island; undefined when there's none, or no way
+function fetchFragment(sim: Sim, boss: Enemy, gates: boolean): Point | undefined {
+    const floor = sim.floor;
+    const fragment = sim.fragments.find((f) => f.hero === sim.focus);
+    if (!floor || !fragment) {
+        return undefined;
+    }
+    const player = sim.player;
+    const at = sim.fragmentAt(fragment);
+    const reach = fragment.attack.siphon!.reach + player.radius - 0.1;
+    if (Math.hypot(at.x - player.x, at.y - player.y) < 3 && straightOver(sim, at.x, at.y)) {
+        return stepTo(sim, at);
+    }
+    // On an island: through its gate, from whichever side
+    const tileAt = floor.index(Math.floor(at.x), Math.floor(at.y));
+    const islandOf = (i: number) =>
+        sim.portals.find(
+            (p) => p.kind === "gate" && p.island && floor.layout.groups.get(p.island)?.includes(i),
+        );
+    const there = tileAt >= 0 ? islandOf(tileAt) : undefined;
+    const here = islandOf(floor.index(Math.floor(player.x), Math.floor(player.y)));
+    if (gates && there && there !== here && sim.portalUsable(there)) {
+        const mouth = there.a;
+        if (Math.hypot(mouth.x - player.x, mouth.y - player.y) < 1.2) {
+            return intoMouth(sim, mouth);
+        }
+        const to = walkVia(sim, (i) => {
+            const tile = floor.tileOf(i);
+            return (
+                Math.hypot(
+                    tile.x + 0.5 - mouth.x - mouth.nx * 0.6,
+                    tile.y + 0.5 - mouth.y - mouth.ny * 0.6,
+                ) < 0.8
+            );
+        });
+        return to && stepTo(sim, to);
+    }
+    if (here && here !== there && sim.portalUsable(here)) {
+        const mouth = here.b;
+        if (Math.hypot(mouth.x - player.x, mouth.y - player.y) < 1.2) {
+            return intoMouth(sim, mouth);
+        }
+    }
+    // Across the floor, to the tile it's over, or as near it as the floor goes
+    const to = walkVia(sim, (i) => {
+        const tile = floor.tileOf(i);
+        return Math.hypot(tile.x + 0.5 - at.x, tile.y + 0.5 - at.y) < reach + 0.3;
+    });
+    return to && stepTo(sim, to);
+}
+
+// A void entity up (Ocellus's Rift and Siphon): where to stand to shoot it down, nearer it than
+// him so the crossbows go for it; across a siphon's beam, near its end; just out of a rift's burst.
+// Undefined when there's none, or nowhere clear to stand.
+function voidStand(sim: Sim, boss: Enemy): Point | undefined {
+    const player = sim.player;
+    let best: Point | undefined;
+    let bestAway = Infinity;
+    for (const enemy of sim.enemies) {
+        const bursts = enemy.def.bursts;
+        if (enemy.dead || enemy.flung || !bursts?.shootable) {
+            continue;
+        }
+        let x: number;
+        let y: number;
+        if (enemy.def.siphons) {
+            const length = Math.max(0.001, Math.hypot(boss.x - enemy.x, boss.y - enemy.y));
+            const along = Math.min(1.5, length / 3);
+            x = enemy.x + ((boss.x - enemy.x) / length) * along;
+            y = enemy.y + ((boss.y - enemy.y) / length) * along;
+        } else {
+            const length = Math.max(0.001, Math.hypot(player.x - enemy.x, player.y - enemy.y));
+            const out = bursts.radius + player.radius + 0.5;
+            x = enemy.x + ((player.x - enemy.x) / length) * out;
+            y = enemy.y + ((player.y - enemy.y) / length) * out;
+        }
+        if (Math.hypot(x - enemy.x, y - enemy.y) >= Math.hypot(x - boss.x, y - boss.y)) {
+            continue;
+        }
+        if (!floorHolds(sim, x, y) || ocellusDanger(sim, boss, x, y, 0.2)) {
+            continue;
+        }
+        const away = Math.hypot(x - player.x, y - player.y);
+        if (away < bestAway) {
+            best = { x, y };
+            bestAway = away;
+        }
+    }
+    if (!best) {
+        return undefined;
+    }
+    if (bestAway < 0.3) {
+        return { x: 0, y: 0 };
+    }
+    const to = straightOver(sim, best.x, best.y)
+        ? best
+        : walkVia(sim, (i) => {
+              const tile = sim.floor!.tileOf(i);
+              return Math.hypot(tile.x + 0.5 - best!.x, tile.y + 0.5 - best!.y) < 0.8;
+          });
+    return to && stepTo(sim, to);
+}
+
 // A fight on a floor that falls, with an anchor for a button (FightAbilityDef.anchor: Ocellus's),
 // as a careful person plays it: off a spoke before it lands, to a pocket between them (near
 // enough him for the anchor's bind when it's ready), out of his earth's circle and off his
@@ -1523,7 +1821,13 @@ export function anchorFightMove(sim: Sim, boss: Enemy, gates = true): Point | un
     // His spokes coming: where they'll be, with the bind in mind if the anchor's ready
     const spokes = sim.hazards.some((h) => h.strip && h.endTick !== -1 && h.landTick >= sim.tick);
     const reach = (open ? (ability.openReach ?? ability.reach) : ability.reach) - ANCHOR_STAND;
-    const [near, far] = spokes && ready ? [3.3, reach] : [KEEP_NEAR, KEEP_FAR];
+    // Up over the Heart (phase 4): on the disc, near enough under him for the drag-down
+    const lifted = boss.bossState?.lift !== undefined;
+    const [near, far] = lifted
+        ? [boss.radius + 1, LIFT_FAR]
+        : spokes && ready
+          ? [3.3, reach]
+          : [KEEP_NEAR, KEEP_FAR];
     // Phase 2's (the Blade, its hands, his rifts, the gates) first
     const blade = bladeFightMove(
         sim,
@@ -1535,6 +1839,11 @@ export function anchorFightMove(sim: Sim, boss: Enemy, gates = true): Point | un
     );
     if (blade) {
         return blade;
+    }
+    // Off floor that's going (his unleash, the void's ring), over what's there long enough
+    const escape = escapeFloor(sim, boss);
+    if (escape) {
+        return escape;
     }
     if (ocellusDanger(sim, boss, player.x, player.y, FLOOR_CLEAR)) {
         const spot = clearSpot(sim, boss, near, far);
@@ -1555,13 +1864,29 @@ export function anchorFightMove(sim: Sim, boss: Enemy, gates = true): Point | un
             return step;
         }
     }
-    if (stunned) {
+    // A fragment of theirs out there: fetched before it drifts to him
+    const fetch = fetchFragment(sim, boss, gates);
+    if (fetch) {
+        const ahead = { x: player.x + fetch.x * 0.8, y: player.y + fetch.y * 0.8 };
+        if (!ocellusDanger(sim, boss, ahead.x, ahead.y, 0.2)) {
+            return fetch;
+        }
+    }
+    // A void entity up: near enough it that the crossbows go for it, across a siphon's beam
+    const entity = voidStand(sim, boss);
+    if (entity) {
+        return entity;
+    }
+    if (stunned && !lifted) {
         return { x: 0, y: 0 };
     }
-    // The ring round him the crossbows reach from
-    if (away < KEEP_NEAR || away > KEEP_FAR) {
-        const spot = clearSpot(sim, boss, KEEP_NEAR, KEEP_FAR);
+    // The ring round him the crossbows reach from (under him, up over the Heart)
+    if (away < near || away > far) {
+        const spot = clearSpot(sim, boss, near, far);
         return spot ? towards(spot.x, spot.y) : undefined;
+    }
+    if (lifted) {
+        return { x: 0, y: 0 };
     }
     // In it: round him slowly, never onto a tile that's going
     const sideX = -(player.y - boss.y) / away;
@@ -1580,9 +1905,21 @@ export function anchorPress(sim: Sim): boolean {
     if (!sim.ability?.anchor || sim.abilitySecondsLeft() !== 0) {
         return false;
     }
+    // Up in the air: dragged down from under him, and saved for that while he's down
+    const boss = sim.shownBoss;
+    const lift = boss?.bossState?.lift;
+    if (boss && lift) {
+        const reach = boss.def.boss?.phases?.phases[boss.bossState!.phase!.index]?.lift?.reach ?? 0;
+        const player = sim.player;
+        return sim.isLifted(boss) && Math.hypot(player.x - boss.x, player.y - boss.y) < reach - 0.4;
+    }
     const target = sim.abilityTarget();
     if (target && !sim.isStunned(target)) {
         return true;
+    }
+    // Not to hold an island he's devouring: off it through its gate instead
+    if (sim.heroes[sim.focus].island) {
+        return false;
     }
     const floor = sim.floor;
     const player = sim.player;

@@ -19694,6 +19694,10 @@ export class Sim {
         const unleash = attack.unleash;
         if (unleash) {
             const phase = state.phase;
+            // Not while they're on an island: its gate's on what it'd take, and they'd be cut off
+            if (this.hero.island) {
+                return false;
+            }
             if ((phase?.unleashed ?? 0) >= unleash.most) {
                 return false;
             }
@@ -20913,7 +20917,14 @@ export class Sim {
                 continue;
             }
             island.going = true;
-            this.floorAct({ kind: "drop", group, whole: true });
+            // Cut off (its gate's floor gone), it goes whatever holds it: no one's left there
+            const gate = this.portals.find((p) => p.kind === "gate" && p.island === group);
+            if (gate && !this.portalUsable(gate)) {
+                const tiles = [...this.floorGroup(group)];
+                floor.doom(tiles, this.tick, this.tick + secondsToTicks(devours.warn), false);
+            } else {
+                this.floorAct({ kind: "drop", group, whole: true });
+            }
             this.islandsDevoured++;
             if (devours.spotAnim !== undefined) {
                 const tiles = floor.layout.groups.get(group) ?? [];
@@ -24846,8 +24857,9 @@ export class Sim {
                 enemy.dead ||
                 enemy.def.unhittable ||
                 enemy.shieldEnd > this.tick ||
-                // Nothing aims at a flare, which only its shatter breaks (EnemyDef.bursts)
-                enemy.def.bursts ||
+                // Nothing aims at a flare, which only its shatter breaks (EnemyDef.bursts), but
+                // one to be shot down
+                (enemy.def.bursts && !enemy.def.bursts.shootable) ||
                 (styled && enemy.def.onlyStyle !== undefined && enemy.def.onlyStyle !== style) ||
                 (dark && !this.isEnemyLit(enemy))
             ) {

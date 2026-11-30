@@ -27,8 +27,8 @@ import { createWardensFloor } from "./wardensFloor";
 
 // The Archive's Heart as the game plays it (scaperune/maps/archiveHeart.ts is how it's built):
 // its floor, its lights, what the fight reads off it, Ocellus and the Anchor. The design is
-// docs/design/ocellus.md. Built so far (its section 13): the arena, phase 1's kit and the Anchor;
-// his later phases' thresholds are set, but he keeps phase 1's kit through them till they're built.
+// docs/design/ocellus.md. Built so far (its section 13, steps 1 to 8): the arena, the Anchor, and
+// all four of his phases; the islands' artefacts, music by phase and the lower Archive are to come.
 //
 // Kept apart from content/ocellus.ts, which is ids alone and is read by weapons.ts and
 // characters.ts: this reads the map, and the map reads the content.
@@ -528,12 +528,12 @@ const DISCHARGE: BossAttackDef = {
 
 const QUADRANTS = CORNERS.map((c) => `quadrant_${c}`);
 const ISLANDS = CORNERS.map((c) => `island_${c}`);
-const SLASH_DAMAGE = 8;
-const CLEAVE_DAMAGE = 10;
+const SLASH_DAMAGE = 9;
+const CLEAVE_DAMAGE = 12;
 // Unleash's own hit, on top of the floor's as it goes (its drop.damage, a share of 50): about the
 // design's 18 in all
 const UNLEASH_DAMAGE = 11;
-const VOID_BOLT_DAMAGE = 5;
+const VOID_BOLT_DAMAGE = 6;
 const RIFT_BURST_DAMAGE = 10;
 // His walk with the Blade, tiles a second (the Archivist's 4)
 const UNBOUND_WALK = 3;
@@ -606,7 +606,7 @@ const VOID_BOLT: BossAttackDef = {
     range: 999,
     minRange: 4,
     weight: 2,
-    phases: [3],
+    phases: [3, 4],
     seq: OCELLUS_SEQS.unboundProjectile,
     windupSpotAnim: OCELLUS_SPOTS.magicCast,
     spotAnim: OCELLUS_SPOTS.magicBolt,
@@ -657,7 +657,7 @@ const SOUL_SIPHON: BossAttackDef = {
     kind: "mark",
     damage: 0,
     windup: 1,
-    cooldown: 16,
+    cooldown: 12,
     range: 999,
     weight: 1.5,
     phases: [3, 4],
@@ -666,7 +666,7 @@ const SOUL_SIPHON: BossAttackDef = {
         share: 0.5,
         groups: [...QUADRANTS, ...ISLANDS, "stones", "seams", "heart"],
         flight: 1,
-        drift: 1,
+        drift: 1.5,
         heal: 10,
         reach: 0.8,
         spotAnim: OCELLUS_SPOTS.soulIdle,
@@ -722,8 +722,8 @@ const VOID_SIPHON: BossAttackDef = {
 // down) and the ring last taken comes back. When the Heart goes, he's ascended. Meanwhile his
 // chains crash on your tile, and the Blade's beam runs from under him through you.
 
-const CHAIN_DAMAGE = 6;
-const BEAM_DAMAGE = 12;
+const CHAIN_DAMAGE = 8;
+const BEAM_DAMAGE = 16;
 
 // Void Chains: a chain circles over your tile and crashes, six times, 1.2 s apart, 0.7 round the
 // tile's middle. A step of a tile (1.05 from its middle, 0.26 s) against 1.2. Each crash cracks
@@ -739,10 +739,12 @@ const VOID_CHAINS: BossAttackDef = {
     phases: [4],
     seq: OCELLUS_SEQS.unboundIdleHigh,
     chain: { times: 5, windup: 1.2 },
+    // and the Beam straight after the last crash: two things to read at once
+    follow: { attack: "The Beam", delay: 0.2 },
     impactSpotAnim: OCELLUS_SPOTS.chainCrash,
     ground: {
         spots: [{ shape: "tile" }],
-        radius: 0.7,
+        radius: 0.8,
         spotAnim: OCELLUS_SPOTS.chainMark,
         rends: true,
     },
@@ -762,7 +764,7 @@ const THE_BEAM: BossAttackDef = {
     phases: [4],
     seq: OCELLUS_SEQS.unboundProjectile,
     windupSpotAnim: OCELLUS_SPOTS.magicCast,
-    line: { width: 1.6, length: 16 },
+    line: { width: 2, length: 16 },
     impact: {
         trail: { spotAnim: OCELLUS_SPOTS.magicImpact, fit: 0.8 },
         shake: 0.3,
@@ -820,9 +822,9 @@ export const OCELLUS_ANCHOR: FightAbilityDef = {
 };
 
 // Ocellus (16674), the Keeper, on the Heart: four phases by his hitpoints (the design's 7), a full
-// bar each, a pause of 2.4 s at each threshold. Only phase 1's kit is built: through the later
-// phases he keeps it, quicker by the phase, till their steps build theirs.
-export const OCELLUS_HITPOINTS = 16000;
+// bar each, a pause at each threshold (2.4 s, or the phase's own), each a little quicker. His
+// hitpoints are set by the GOD=1 bot's whole fight (the design's 9).
+export const OCELLUS_HITPOINTS = 28000;
 export const OCELLUS_BLADE_ID = "ocellus_blade";
 
 // The Blade's charge (EnemyDef.charge): your bolts give what they'd have hit for, his rift bolts
@@ -1046,7 +1048,7 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                         },
                         lift: {
                             height: 2.5,
-                            share: 0.25,
+                            share: 0.2,
                             reach: 5,
                             seconds: 4,
                             message: "Dragged down! The void gives back a ring.",
@@ -1144,5 +1146,7 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
         sounds: { attack: -1, hit: -1, death: -1 },
         spawnSpotAnim: OCELLUS_SPOTS.voidImpact,
         siphons: { heal: 20, width: 1.2, playerHeal: 1, spotAnim: OCELLUS_SPOTS.voidHeal },
+        // Gone by itself 16 s after it lands (a burst of nothing)
+        bursts: { shootable: true, fuse: 17, damage: 0, radius: 0 },
     },
 ];
