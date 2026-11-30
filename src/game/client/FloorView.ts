@@ -305,10 +305,13 @@ export class FloorView {
         model: ActorModel;
         anim: ActorAnim;
         turn: number;
-        // A skin drawn under it (FloorSkinDef.under), and how far it's stretched
+        // A skin drawn under it (FloorSkinDef.under), and how far it's stretched; and the height
+        // the skin over it was lowered or raised by (FloorSkinDef.height), which isn't the under's
+        // (the Archive's Heart, a column sunk to its top, on a tile)
         under?: ActorModel;
         underW: number;
         underH: number;
+        underRaise: number;
         // A glow all over it (FloorSkinDef.glow), how it's tipped at rest (a ramp, a cracked tile),
         // and whether it hides what's behind it (a pillar, a raised tile)
         glow: number;
@@ -456,6 +459,7 @@ export class FloorView {
                 under,
                 underW: w / underSize,
                 underH: h / underSize,
+                underRaise: under ? (skin.height ?? 0) - (skinDefs[skin.under!]?.height ?? 0) : 0,
                 // A slow pulse over its glow, each tile on its own beat
                 glow:
                     (skin.glow ?? 0) +
@@ -1218,7 +1222,8 @@ export class FloorView {
             const { stretchX, stretchZ } = options;
             options.stretchX = this.tile.underW;
             options.stretchZ = this.tile.underH;
-            actors.draw(under, under.anims[0], 0, x, height, y, turn + yaw, options);
+            const underHeight = height + this.tile.underRaise;
+            actors.draw(under, under.anims[0], 0, x, underHeight, y, turn + yaw, options);
             options.stretchX = stretchX;
             options.stretchZ = stretchZ;
         }
