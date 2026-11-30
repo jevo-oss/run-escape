@@ -316,7 +316,7 @@ too.
   `leash.jump`, which never leashes; no jump when he's on the Heart already) of four `spokes`
   out from the Heart's middle, straight (the seams) or diagonal (two attacks, one each), 1.6
   wide, to the floor's edge inside the platform's square. Warned 1.3 s, plus the 1 s step back
-  when he's on the rim, as red strips filling out from him and the floor's own cracks (4236, 4248) laid down each spoke, lit violet: the crack model is the Archive's tile breaking up, in
+  when he's on the rim, as red strips filling out from him and the floor's own crack (4236) laid down each spoke, turned along it, lit violet: the crack model is the Archive's tile breaking up, in
   its colours, and unlit it's lost on the floor. His charge (4260) swirls on him. The tiles each
   spoke's line runs through crack (`rends`, `ArenaFloor.rend`: drawn darker and askew); a
   cracked tile it runs over again falls, on half the warning (1.5 s), and comes back whole.

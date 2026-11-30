@@ -316,9 +316,10 @@ const RENDING_CHARGE_DIAGONAL: BossAttackDef = {
     ...RENDING_CHARGE,
     name: "Rending Charge (diagonal)",
     message: undefined,
+    // The straight crack, turned down each spoke (the cache's diagonal one, 4248, is the same
+    // crack turned a further eighth, so it'd lie across them)
     ground: {
         ...SPOKES,
-        spotAnim: OCELLUS_SPOTS.crackDiagonal,
         spots: [{ shape: "spokes", count: 4, offset: 45, length: SPOKE_REACH }],
     },
 };
