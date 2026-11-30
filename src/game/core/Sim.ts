@@ -2006,7 +2006,7 @@ export class Sim {
     hands: BossHand[] = [];
     discharges: BossDischarge[] = [];
     // A floor's groups as sets (floorGroup), and what the portals and charges have done, for the
-    // bots' counts and the tests: heroes through portals, bolts through rifts, charges full,
+    // bots' counts and the tests: heroes through gates, bolts through rifts, charges full,
     // islands devoured
     private readonly floorGroups = new Map<string, Set<number>>();
     private chargesStood = false;
@@ -19774,7 +19774,9 @@ export class Sim {
             player.invulnerable,
             HIT_INVULNERABLE_TICKS + secondsToTicks(PORTAL_SAFE_SECONDS),
         );
-        this.portalsTaken++;
+        if (portal.kind === "gate") {
+            this.portalsTaken++;
+        }
     }
 
     // A hero's bolt aimed at a boss through its rift: fired from in front of the twin, into it, to
@@ -19943,6 +19945,14 @@ export class Sim {
                 hero.island = { group, since: this.tick, going: false };
             }
             const island = hero.island;
+            // Still on it once it's gone (an anchor held some of it): it starts again
+            if (
+                island.going &&
+                this.tick - island.since >= secondsToTicks(devours.after + devours.warn + 1)
+            ) {
+                hero.island = { group, since: this.tick, going: false };
+                continue;
+            }
             if (island.going || this.tick - island.since < secondsToTicks(devours.after)) {
                 continue;
             }

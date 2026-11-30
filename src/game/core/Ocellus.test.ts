@@ -1079,6 +1079,23 @@ describe("Ocellus, phase 2", () => {
         }
     });
 
+    test("an island he's begun on, kept in part by an anchor, starts again", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        hidehands(sim);
+        const gate = ARCHIVE_PORTALS[0];
+        walkInto(sim, gate.a);
+        run(sim, 6.1);
+        expect(sim.islandsDevoured).toBe(1);
+        // The anchor down where they stand as it shakes: some of it stays, and so do they
+        sim.useAbility();
+        run(sim, 4.5);
+        expect(sim.heroes[0].island?.group).toBe(gate.island);
+        run(sim, 6.5);
+        expect(sim.islandsDevoured).toBe(2);
+    });
+
     test("the Blade goes as phase 3 begins, with its hands; the gates stay open", () => {
         const sim = createSim();
         const boss = startFight(sim);

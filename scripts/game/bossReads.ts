@@ -1273,10 +1273,10 @@ export function bladeFightMove(
         const gate = sim.portals.find((p) => p.kind === "gate" && p.island === islandOf.group);
         const stayed = (sim.tick - islandOf.since) / TICKS_PER_SECOND;
         const after = devours?.after ?? Infinity;
-        if (gate && !islandOf.going) {
+        if (gate && sim.portalUsable(gate)) {
             const out = { x: gate.a.x + gate.a.nx, y: gate.a.y + gate.a.ny };
             const clear = !danger(out.x, out.y, 0.3) && !handDanger(sim, out.x, out.y, 0.4, 0.2);
-            if (stayed > after - ISLAND_SPARE || (stayed > 1.2 && clear)) {
+            if (islandOf.going || stayed > after - ISLAND_SPARE || (stayed > 1.2 && clear)) {
                 return intoMouth(sim, gate.b);
             }
         }
