@@ -566,6 +566,16 @@ fight and binds him 6 to 9 times. Phase 1 alone is far too easy for section 9's 
 expected: the hitpoints are set for a 5 to 6 minute fight, and the hard parts are phases 2 to 4.
 Every warning is tested against 7.5 (a reaction, then the step, clear).
 
+**Phases 1 and 2's sanity pass** (steps 5 and 6, the same flags, 24 seeds, phases 3 and 4 still
+phase 1's kit): `GOD=1` 3:05 on average (2:39 to 4:35), phase 2 about 53 s of it, the Blade
+refusing him about twice, 24 of the bot's bolts back through his rifts. The careful bot won 21 of
+24, taking 66 on average; reacting (`REACT=0.25`) 10 of 24, taking 103, nearly all its deaths in
+phase 2 (the Hand first, then Rift Volley and phase 1's Earth); `GATES=never` 24 of 24 careful
+and 11 of 24 reacting: without artefacts or fragments yet, the gates are only an escape, and the
+bot's no better for them. At the design's 50 degrees a second the Hand hit the careful bot three
+to nine times a fight; at 40 it's one to four. A tick as a whole island (49 tiles) or a quadrant
+(107) falls is about 1 ms (the flow fields worked out again), 0.1 ms on most.
+
 ### Hard mode
 
 Open once he's beaten, as the other fight maps' are: 1.3 times his hitpoints and damage, and his
@@ -688,7 +698,14 @@ of cracks, with him on the Heart and tiles falling round you), 32k with the Anch
 chain on him. Each spoke's cracks are two of the crack model (1.1k each), so eight spokes are
 about 18k: the pair is the heaviest thing in phase 1.
 
-Busiest by estimate: phase 2 with two rifts and a gate in view about 35k, phase 3's Unleash with
+**Measured in phase 2** (steps 5 and 6, `frameProbe` at 844 × 390): 35k with both hands
+turning and the Blade up, 39k with a rift open and its bolts in the air, 40k through a
+Discharge's warning and its ring, **41k at its busiest** (on the rim by the north-east gate, both
+its portals and the island in view, his rift by him), 27k on an island. The portals are the
+orange safe portal (4272, 1.7k) at each mouth, his rift the same tinted purple; the hands and the
+ring are drawn on the floor, not as models.
+
+Busiest by estimate before it was built: phase 2 with two rifts and a gate in view about 35k, phase 3's Unleash with
 holes and the lower Archive 40-50k. Each phase's busiest moment is measured with `frameProbe` at
 844 × 390 before its pull request, and `floorLint`'s rough count is held to 69k.
 
