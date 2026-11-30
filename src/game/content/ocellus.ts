@@ -61,6 +61,7 @@ export const OCELLUS_NPCS = {
 export const OCELLUS_SEQS = {
     keeperIdle: 14804,
     keeperWalk: 14805,
+    projectile: 14806,
     charge: 14809,
     expend: 14810,
     teleportOut: 14812,
@@ -72,4 +73,12 @@ export const OCELLUS_SEQS = {
     unboundWalk: 14849,
     death: 14872,
     bladeIdle: 14946,
+};
+
+// His spot animations (SpotanimID, VFX_OCELLUS_*): phase 1's orange attack (FIRE_ATTACK01, the
+// design's Earth) as he casts it, in flight and landing
+export const OCELLUS_SPOTS = {
+    earthCast: 4231,
+    earth: 4232,
+    earthImpact: 4233,
 };

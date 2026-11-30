@@ -178,6 +178,7 @@ version and how to run it.
     | Void knight         | Melee       | Bronze scimitar        | Hits 10% harder                                   | Destroying the purple portal in Pest Control          |
     | Inquisitor          | Ranged      | Armadyl crossbow       | 20% faster, 20% more hitpoints                    | Phosani's Nightmare only (everyone plays them there)  |
     | Saradominist        | Magic       | Saradomin Strike       | 20% faster, 20% more hitpoints, heals 10 a minute | Justiciar Zachariah only (everyone plays them there)  |
+    | Archivist           | Ranged      | Ascension crossbows    | 20% faster                                        | Ocellus only (everyone plays them there)              |
     | Avian Assaulter     | Melee       | Rubber chicken         | Hits birds 15% harder, 45% faster, 180% more HP   | Thanksgiving Harvest only (everyone plays them there) |
 
 - **Traits**: Act II's adventurers have a trait, a way to play, rather than a bonus. The
@@ -386,7 +387,7 @@ version and how to run it.
   leaves him open. He never starts one while your gaze is too far from ready. Killing him wins
   the run, and dying to him ends it.
 - **Boss fights**: a map that's one fight (Phosani's Nightmare, Justiciar Zachariah, Beneath Cursed
-  Sands, Awakened Vardorvis, the Awakened Whisperer, the Awakened Duke Sucellus, the Awakened Leviathan), on the map screen's Bosses tab, open once the map before it has been beaten. Its boss rises as the run begins, there are
+  Sands, Awakened Vardorvis, the Awakened Whisperer, the Awakened Duke Sucellus, the Awakened Leviathan, Ocellus), on the map screen's Bosses tab, open once the map before it has been beaten (Ocellus from the start). Ocellus is being built: his arena, the Archive's Heart, and its hero, the Archivist with the Ascension crossbows (fired left and right in turn), are in, and he stands on the Heart with one stand-in attack. Its boss rises as the run begins, there are
   no picks and no items (its adventurer's kit is the whole run), and killing it wins the run as any
   final boss does: it counts as a win on the map, with its quest and its hard mode. It's never
   endless.

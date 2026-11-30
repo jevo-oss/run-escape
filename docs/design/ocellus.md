@@ -129,6 +129,43 @@ at for its parts and look, not cut: it's a plain octagon on a corridor, made for
   through holes in the floor, so it costs a phone nothing until the floor goes (`FloorDef.under`
   draws only what's near a hole).
 
+**Built as** (step 2, 2026-11-30), `scaperune/maps/archiveHeart.ts` (the map, squares 90 to 92 by
+80 to 82, the arena square 91,81) and `content/archiveHeart.ts` (its `FloorDef`, lights and the
+fight's reads):
+
+- **Everything walked on is the floor** (`MapDef.floor`): the platform, the bridge and the islands,
+  one `FloorDef` over a pit as the Wardens' is (`digFloorPit`), laid out from an ascii map the recipe
+  writes (`ARCHIVE_HEART.ascii`, one character a tile, `ARCHIVE_CHARS` saying what each is). Groups
+  for the fight to act on: `heart`, `quadrant_ne`/`nw`/`se`/`sw`, `seam_n`/`e`/`s`/`w` and `seams`,
+  `stones_n`... and `stones`, `island_ne`... and `islands`, `bridge`.
+- **The seams are 3 wide, not 2**: 2 doesn't sit in the middle of a platform 27 across with a Heart
+  5 across. So each **stone** is the seam's width by 2 along it, at 5-6 and 9-10 tiles out from the
+  middle, drawn as the jump platform (62686) a tile. A stone spans its seam, so once the seam falls
+  it's a crossing between the quadrants either side (no jumping).
+- **The rose** is the seams and the two diagonals, one tile wide, in a muted purple (the floor tile
+  recoloured, hue 50); the rest is the tile (63207) and a shade darker, turned at random.
+- **The Heart** is the real room's centre piece (62955) as a 5 by 5 slab, `solid`. Its model is a
+  column six tiles tall with the dais on top (the loc lowers it): drawn 6 down, so it goes down into
+  the pit, seen only once the floor round it goes.
+- **No braziers on the rim**: they stand on the islands' outer corners (one each, lit), with a shelf
+  (62777, 62778) along each outer edge, so the islands are the lit ones. The rim has the roots
+  (62769, 62770) at its eight corners, hanging over the void. The island's scenery tiles are floor
+  of type `pillar` under map locs on the bridge's level, so they block and stop shots. **The
+  plinths and artefacts aren't placed yet** (step 9: they're walked onto).
+- **The gates** are the orange portal (62684, `QUADRANT_WALL_INACTIVE`; the purple 62685 is the
+  active one) laid diagonally (type 11), in the void just off each diagonal face and off each
+  island's inner corner, facing each other across the gap; each has a mouth, the floor tile in
+  front of it (`ARCHIVE_HEART.gates`, `ARCHIVE_GATES` in world tiles). Inert scenery until portals
+  (step 5), which will likely want them drawn by the fight, lit and animated.
+- **Nothing under the floor yet** (`FloorDef.under` unset): nothing falls until his attacks do, and
+  the lower Archive is step 10.
+- **Lit**: ambient 0.72 with a faint violet, a brazier light on each island, the Heart's green
+  pulse, and the void's purple in each gap between rim and island.
+- **Open by default**: `fight.requires` is now optional (`isMapUnlocked`). Solo (`fight.solo`).
+- **Ocellus** stands on the Heart as a placeholder (npc 16674, idle 14804, speed 0, 16,000
+  hitpoints) with one stand-in attack, Earth as a plain 3 by 3 blast (the fight-map test asks every
+  boss to attack): step 3 replaces it.
+
 Lit (`MapDef.lighting`): the braziers, a faint purple from every hole in the floor (more holes,
 more void light: the room darkens and purples as he wins), Ocellus's own glow, the Blade's light in
 phase 2, the gates' orange.
@@ -495,6 +532,13 @@ The budget is 69k triangles at 844 × 390 (the phone's camera at 15 tiles). The 
 | Shelves (62777), fallen (62781), roots, braziers | 0.3-1.9k           | 2 islands in view, 4 roots  | Islands are mostly off a phone's screen from the platform                            |
 | Void entities (16678-16680)                      | 0.3k               | 2                           |                                                                                      |
 | The lower Archive under the floor                | —                  | near holes only             | Grows as the floor goes; check phase 3's emptiest floor                              |
+
+**Measured at rest** (step 2, `frameProbe` at 844 × 390, the phone's camera, Ocellus on the Heart
+and nothing falling): 19k at the start on the bridge, 27k by the Heart, 27k at the north-east
+gate, 24k by the south-west one and 36k on the north seam with both north islands in view, of
+which the world (the map's roots, shelves and gates) is 5-17k and the floor and actors the rest.
+`floorLint`'s rough count: 33k at rest, 53k at its busiest (`SKIN_TRIANGLES` has the Archive's
+skins, their tops estimated).
 
 Busiest by estimate: phase 2 with two rifts and a gate in view about 35k, phase 3's Unleash with
 holes and the lower Archive 40-50k. Each phase's busiest moment is measured with `frameProbe` at

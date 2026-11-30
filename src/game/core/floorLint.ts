@@ -32,6 +32,11 @@ const SKIN_TRIANGLES: Record<string, [whole: number, top: number]> = {
     "loc:7016": [214, 214],
     "loc:747": [18, 10],
     "loc:45582": [338, 338],
+    // The Fractured Archive's (FLOOR_SKINS.archiveTile and on): its tops estimated, not counted
+    "loc:63207": [16, 12],
+    "loc:63214": [34, 30],
+    "loc:62686": [107, 60],
+    "loc:62955": [238, 238],
 };
 const SLAB = SKIN_TRIANGLES["spot:2220"];
 // The tile types that rise or fall (floorLayout's TYPE_ and on)

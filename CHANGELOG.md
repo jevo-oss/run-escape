@@ -3,6 +3,14 @@
 What's changed in Run Escape, newest first. The game shows this on its title screen too (click
 the version in the corner).
 
+## Unreleased
+
+### Added
+
+- Ocellus, the Fractured Archive's final boss, has a fight of his own on the Bosses tab, being
+  built: his arena, the Archive's Heart, and its hero, the Archivist, with the Ascension crossbows
+  fired left and right in turn. His attacks are still to come.
+
 ## 0.39.0 - 2026-11-29
 
 ### Added
