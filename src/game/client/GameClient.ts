@@ -3838,7 +3838,10 @@ export class GameClient implements GameFrameHandler {
                 ...(sim.heroes.length > 1 && {
                     party: sim.heroes.filter((h) => h.index !== sim.focus).map((h) => h.name),
                 }),
-                endedEarly,
+                // Lost to something other than hitpoints (Sim.endCause: Ocellus's Ascension)
+                endedEarly:
+                    endedEarly ??
+                    (sim.endCause === "ascension" ? t("ui.result.ascension") : undefined),
                 // As retry() goes by
                 ...(this.coopRun && { coop: true }),
             },

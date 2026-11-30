@@ -456,10 +456,18 @@ export function getSpotAnimIds(): number[] {
             addImpact(attack.impact);
             // A rift's mouths, opening and shutting (BossAttackDef.rift)
             add(attack.rift?.spotAnim, attack.rift?.openSpotAnim, attack.rift?.closeSpotAnim);
+            // An unleash's glow on what it takes, a soul torn out, a slash's cracks
+            add(...(attack.unleash?.spotAnims ?? []), attack.scars?.spotAnim);
+            const siphon = attack.siphon;
+            add(siphon?.spotAnim, siphon?.flightSpotAnim, siphon?.pickupSpotAnim);
+            add(siphon?.bossSpotAnim);
         }
+        // A beam to its summoner (EnemyDef.siphons), and what plays as its boss falls
+        add(enemy.siphons?.spotAnim, ...(enemy.boss?.fallSpotAnims ?? []));
         // Its phases' own thresholds, and what it devours (BossPhasesDef phases)
         for (const phase of enemy.boss?.phases?.phases ?? []) {
             add(phase.threshold?.spotAnim, phase.devours?.spotAnim);
+            add(phase.rings?.spotAnim, phase.lift?.spotAnim);
             addImpact(phase.threshold?.impact);
         }
         // What's thrown up as a charge throws its boss off (EnemyDef.charge)
@@ -944,6 +952,12 @@ export class GameAssets {
             enemy.boss?.leash?.jump?.upSeq ?? -1,
             enemy.boss?.phases?.threshold?.seq ?? -1,
             enemy.boss?.phases?.threshold?.riseSeq ?? -1,
+            // Its phases' own thresholds' and what an unleash plays as it lands
+            ...(enemy.boss?.phases?.phases.flatMap((p) => [
+                p.threshold?.seq ?? -1,
+                p.threshold?.formSeq ?? -1,
+            ]) ?? []),
+            ...(enemy.boss?.attacks.map((a) => a.unleash?.outSeq ?? -1) ?? []),
             ...getTombsFightSeqs(enemy.id),
         ].filter((id, i, all) => id !== -1 && all.indexOf(id) === i);
         if (enemy.outfits) {

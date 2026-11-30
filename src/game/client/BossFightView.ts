@@ -1175,6 +1175,7 @@ export class BossFightView {
         this.flashQuarters(overlay, sim, alpha);
         this.drawHandStrips(overlay, sim, alpha);
         this.drawDischarges(overlay, sim, alpha);
+        this.drawRiftBursts(overlay, sim, alpha, scale);
         for (const enemy of sim.enemies) {
             const state = enemy.bossState;
             if (!state || enemy.dead) {
@@ -1209,6 +1210,26 @@ export class BossFightView {
                 }
             }
             ctx.globalAlpha = 1;
+        }
+    }
+
+    // What's to be shot down before it bursts (EnemyDef.bursts shootable: Ocellus's Void Rift):
+    // its reach outlined in red, filling as its fuse burns down
+    private drawRiftBursts(overlay: Overlay, sim: Sim, alpha: number, scale: number): void {
+        const ctx = overlay.ctx;
+        for (const enemy of sim.enemies) {
+            const bursts = enemy.def.bursts;
+            if (!bursts?.shootable || enemy.dead || enemy.flung || enemy.burstTick === 0) {
+                continue;
+            }
+            const fuse = bursts.fuse * TICKS_PER_SECOND;
+            const t = clamp01(1 - (enemy.burstTick - sim.tick - alpha) / Math.max(1, fuse));
+            this.traceCircle(overlay, sim, enemy.x, enemy.y, bursts.radius, 32);
+            ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+            ctx.strokeStyle = `rgba(255, 60, 80, ${0.5 + 0.4 * t})`;
+            ctx.stroke();
+            ctx.fillStyle = `rgba(255, 40, 60, ${0.06 + 0.22 * t * t})`;
+            ctx.fill();
         }
     }
 

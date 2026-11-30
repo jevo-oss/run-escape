@@ -251,6 +251,9 @@ const POOL_DRY_TICKS = 50;
 const POOL_SCALE = 2.2;
 // Tiles apart a tether's spot animations are laid along it (BossAttackDef.tether)
 const TETHER_GAP = 1;
+// A soul fragment's arc up as it's flung (tiles), and how big it's drawn
+const FRAGMENT_ARC = 2.5;
+const FRAGMENT_SCALE = 1.5;
 // Swooshes are white, apart from these weapons' (r, g, b)
 const SLASH_COLORS: Record<string, string> = {
     abyssal_whip: "180, 60, 60",
@@ -1087,6 +1090,16 @@ export class GameView {
 
         for (const tether of sim.tethers) {
             this.drawTether(actors, sim, tether, alpha);
+        }
+        // Hitpoints torn out (BossAttackDef.siphon), and what beams to its summoner
+        // (EnemyDef.siphons)
+        for (const fragment of sim.fragments) {
+            this.drawFragment(actors, sim, fragment, alpha);
+        }
+        for (const enemy of sim.enemies) {
+            if (enemy.def.siphons && !enemy.dead) {
+                this.drawSiphonBeam(actors, sim, enemy, alpha);
+            }
         }
 
         const teleporter = sim.raidTeleporter;
@@ -2421,6 +2434,76 @@ export class GameView {
         });
     }
 
+    // A soul fragment (BossAttackDef.siphon): flying out in an arc, then drifting, bobbing a little
+    private drawFragment(
+        actors: ActorRenderer,
+        sim: Sim,
+        fragment: Sim["fragments"][number],
+        alpha: number,
+    ): void {
+        const siphon = fragment.attack.siphon!;
+        const flying = sim.tick < fragment.landTick;
+        const spotAnim = flying ? (siphon.flightSpotAnim ?? siphon.spotAnim) : siphon.spotAnim;
+        const model = spotAnim !== undefined ? this.assets.get("spot:" + spotAnim) : undefined;
+        if (!model) {
+            return;
+        }
+        const at = sim.fragmentAt(fragment, sim.tick - 1 + alpha);
+        const f = Math.min(
+            1,
+            (sim.tick + alpha - fragment.startTick) /
+                Math.max(1, fragment.landTick - fragment.startTick),
+        );
+        const arc = flying ? FRAGMENT_ARC * 4 * f * (1 - f) : 0;
+        const bob = 0.15 * Math.sin((sim.tick + alpha) / 8);
+        const anim = model.anims[0];
+        const frame = anim ? anim.getFrame(sim.tick - fragment.startTick, true) : 0;
+        actors.draw(
+            model,
+            anim,
+            frame,
+            at.x,
+            this.ground(sim, at.x, at.y) - PROJECTILE_HEIGHT - arc - bob,
+            at.y,
+            0,
+            { unlit: 1, scale: FRAGMENT_SCALE },
+        );
+    }
+
+    // A beam from what siphons to its boss (EnemyDef.siphons), as a tether's drawn: bright while
+    // it heals the boss, faint while a hero's across it
+    private drawSiphonBeam(actors: ActorRenderer, sim: Sim, enemy: Enemy, alpha: number): void {
+        const siphons = enemy.def.siphons!;
+        const boss = sim.siphonTarget(enemy);
+        const model =
+            siphons.spotAnim !== undefined ? this.assets.get("spot:" + siphons.spotAnim) : undefined;
+        if (!model || !boss || enemy.flung) {
+            return;
+        }
+        const ax = lerp(enemy.prevX, enemy.x, alpha);
+        const ay = lerp(enemy.prevY, enemy.y, alpha);
+        const bx = lerp(boss.prevX, boss.x, alpha);
+        const by = lerp(boss.prevY, boss.y, alpha);
+        const length = Math.hypot(bx - ax, by - ay);
+        if (length < 0.01) {
+            return;
+        }
+        const dirX = (bx - ax) / length;
+        const dirY = (by - ay) / length;
+        const yaw = yawFromVector(dirX, dirY);
+        const anim = model.anims[0];
+        const frame = anim ? anim.getFrame(sim.tick, true) : 0;
+        const blocked = sim.heroAcrossBeam(enemy, boss, siphons.width) !== undefined;
+        for (let at = TETHER_GAP / 2; at < length - boss.radius; at += TETHER_GAP) {
+            const x = ax + dirX * at;
+            const y = ay + dirY * at;
+            actors.draw(model, anim, frame, x, this.ground(sim, x, y) - PROJECTILE_HEIGHT, y, yaw, {
+                alpha: blocked ? 0.35 : 1,
+                unlit: 1,
+            });
+        }
+    }
+
     // A tether between two bosses (BossAttackDef.tether): its spot animation laid along the way
     // from one to the other, as an impact's trail is, faint until it's armed
     private drawTether(
@@ -3073,6 +3156,10 @@ export class GameView {
         let height =
             this.groundUnder(sim, x, y, (model.radius * scale) / 128) +
             (sink * model.height * scale) / 128;
+        // Up in the air (BossPhasesDef lift)
+        if (enemy.boss && enemy.bossState?.lift && !enemy.dead) {
+            height -= sim.liftHeight(enemy, sim.tick - 1 + alpha);
+        }
         // Thrown out by a boss: up and over in an arc (negative is up)
         const flung = enemy.flung;
         if (flung) {

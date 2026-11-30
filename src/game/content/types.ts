@@ -234,6 +234,9 @@ export type EnemyDef = {
     // seconds, its fuse with it, and shatteredBy landing on it while it's held breaks it, leaving
     // heal hitpoints to pick up (the game's food). Yama's Voidflares.
     bursts?: {
+        // Hurt as anything else is, and gone without bursting at none (Ocellus's Void Rift, to be
+        // shot down), rather than only shattered
+        shootable?: boolean;
         fuse: number;
         arm?: number;
         damage: number;
@@ -339,6 +342,11 @@ export type EnemyDef = {
     // With looks: the seqs baked on each look, by index (all of them on each when unset), for a
     // boss whose forms each play their own (Ocellus's)
     lookSeqs?: number[][];
+    // A beam from it to the boss that called it in (its summoner), width tiles across, healing
+    // the boss heal hitpoints a second while it's up, unless a hero stands across it: then it's
+    // that hero it gives playerHeal a second to, and the boss nothing (Ocellus's Void Siphon,
+    // shot down or stood in). Drawn as spotAnim laid along it.
+    siphons?: { heal: number; width: number; playerHeal: number; spotAnim?: number };
 };
 
 export type EnemySpawnsDef = {
@@ -637,9 +645,11 @@ export type GroundPatternDef = {
         // landing then seconds after the attack's windup (with the rest, unset). Shown from the
         // start. Ocellus's Rending Charge, down the rose's spokes.
         | { shape: "spokes"; count: number; offset: number; length: number; then?: number }
+        // tile: on the middle of the tile the player's on (Ocellus's void chains)
+        | { shape: "tile" }
     )[];
     // Its spokes rend the floor's tiles along them as they land (ArenaFloor.rend): whole, a
-    // tile cracks, and cracked already, it falls
+    // tile cracks, and cracked already, it falls. A round mark rends the tile under its middle.
     rends?: boolean;
     // Marked by a shadow on the floor, darkening as what falls comes down (BossAttackDef.falls),
     // rather than by its spot animation
@@ -1062,7 +1072,9 @@ export type BossAttackDef = {
         beside?: boolean;
         scatter?: boolean;
         distance?: number;
-        thrown?: { seconds: number };
+        // onGroups: thrown onto the middle of one of these floor groups that's standing and no hero's
+        // on, at random (Ocellus's void entities, onto a quadrant you're not on)
+        thrown?: { seconds: number; onGroups?: string[] };
         holds?: number;
         // heals: each that gets there heals the boss this share of its hitpoints (Xarth's corpses)
         walkTo?: { distance: number; perAbsorbed: number; heals?: number };
@@ -1385,6 +1397,59 @@ export type BossAttackDef = {
         gaps: number;
         gapWidth: number;
     };
+    // He destroys a floor group (one of groups) the player he's after stands on as it begins (or,
+    // on none of them, the nearest still standing): it shakes from the start, spotAnims on it (a
+    // quarter turn each, by the group's corner: ne, nw, se, sw), and as it lands whoever's on it
+    // is hit and it falls for the rest of the fight, with whatever floor of the platform that
+    // leaves cut off from the arena's middle. Unless an anchor stands on it (FightAbilityDef
+    // anchor): then it cracks and stays. Never begun while only keep of them stand, nor once most
+    // have fallen to it this phase (Ocellus's Unleash). outSeq: played as it lands; opens: the
+    // guard drop after it (BossAttackDef.opens).
+    unleash?: {
+        groups: string[];
+        keep: number;
+        most: number;
+        spotAnims?: number[];
+        outSeq?: number;
+        anchoredMessage?: string;
+    };
+    // Tears share of the current hitpoints of the player it's after (never the last) into a
+    // fragment, flung over flight seconds to the farthest point of these groups' floor from them
+    // that's standing and can be walked to (or onto an open gate's island). It drifts back to the
+    // boss at drift tiles a second: walked into, it heals them what it held; reaching the boss,
+    // it heals the boss heal times that. Drawn as spotAnim, flightSpotAnim flying, and
+    // pickupSpotAnim / bossSpotAnim where it's caught (Ocellus's Soul Siphon). It can't be dodged.
+    siphon?: {
+        share: number;
+        groups: string[];
+        flight: number;
+        drift: number;
+        heal: number;
+        reach: number;
+        spotAnim?: number;
+        flightSpotAnim?: number;
+        pickupSpotAnim?: number;
+        bossSpotAnim?: number;
+        message?: string;
+    };
+    // Swings with a line: the tiles of this floor group its strip crosses shatter as it lands,
+    // falling at once, back with their rebuild (Ocellus's Cleave and the stepping stones)
+    shatters?: string;
+    // Swings with a cone: count void cracks left across its wedge, distance tiles out, each a
+    // circle radius round, hurting whoever's in one damage every interval seconds for seconds,
+    // drawn as spotAnim (Ocellus's Shadow Slash)
+    scars?: {
+        count: number;
+        distance: number;
+        radius: number;
+        seconds: number;
+        interval: number;
+        damage: number;
+        spotAnim?: number;
+    };
+    // At most one of the attacks in this group every seconds (whichever it was): void entities
+    // that come every 20 s, a Rift or a Siphon
+    spaced?: { group: string; seconds: number };
     cycle?: {
         period: number;
         stagger: number;
@@ -1611,7 +1676,48 @@ export type BossPhasesDef = {
             shout?: string;
             spotAnim?: number;
             impact?: ImpactDef;
+            // Seconds in that its new look comes (BossPhasesDef look), playing formSeq (on its
+            // new form) from then; at its start when unset
             form?: number;
+            formSeq?: number;
+            // What's done to the floor from its start (Sim.floorAct, each after its delay): the
+            // seams falling as Ocellus first swings the Blade
+            floor?: FloorActionDef[];
+            // So many of the phase's devours groups he takes at once from its start, after
+            // delay seconds: none a hero's on first, the farthest from them first
+            devour?: { count: number; delay?: number };
+        };
+        // Its walk from this phase, tiles a second (it stood still before: Ocellus with the Blade)
+        walk?: number;
+        // The floor's rings (Ocellus's Ascension). As its threshold begins, all of the floor
+        // farther than radii[0] from the arena's middle falls, from the edge in over obliterate
+        // seconds, never to come back, and fallen tiles within it but not of keepLost (what was
+        // lost before stays lost) come back up. Then every every seconds the next ring in (between
+        // one radius and the next) shakes for warn seconds and falls for good; the last of radii
+        // is the arena's middle itself (its slab, solid till then), and when that's due the run's
+        // lost to cause (Sim.endCause). A drag-down (lift) puts the ring last taken back.
+        rings?: {
+            radii: number[];
+            every: number;
+            warn: number;
+            obliterate: number;
+            keepLost: string[];
+            cause: string;
+            spotAnim?: number;
+            message?: string;
+        };
+        // Up in the air through this phase (BossState.lift): drawn height tiles higher, and taking
+        // share of every hit. An anchor (FightAbilityDef.anchor) thrown within reach tiles of the
+        // point under it drags it down for seconds: on the ground, its guard down (BossDef.guard),
+        // and the floor's last ring back (rings)
+        lift?: {
+            height: number;
+            share: number;
+            reach: number;
+            seconds: number;
+            message?: string;
+            shout?: string;
+            spotAnim?: number;
         };
         // Its map's gates (ArenaFeatures.gates) are open through this phase
         gates?: boolean;
@@ -1790,6 +1896,10 @@ export type BossDef = {
     // victory screen, with the run standing still (Sim.falling; the run's time
     // is to the fall)
     fallSeconds?: number;
+    // As it falls (fallSeconds), the floor (MapDef.floor) comes back, all of it, from the arena's
+    // middle outwards over these seconds; spotAnims played on it as it falls (Ocellus's death)
+    fallRebuild?: number;
+    fallSpotAnims?: number[];
     // On a raid's expert mode, once enraged, it stares one way every `every` seconds, a quarter
     // turn at a time: a weapon's hit from within arc radians of that way does nothing to it and
     // hurts its wielder for damage instead, a hit every half second at most (Xarpus)
@@ -3843,7 +3953,8 @@ export type FloorTriggerDef = {
 export type FloorActionDef = (
     | { kind: "pattern"; pattern: FloorPatternDef | string }
     // whole: all of the group at once or none of it, by the never-split rule (an island going)
-    | { kind: "drop"; group: string; whole?: boolean }
+    // forever: all of it, whatever it splits, never to rebuild by itself
+    | { kind: "drop"; group: string; whole?: boolean; forever?: boolean }
     | { kind: "raise"; group: string }
     | { kind: "slam"; group: string }
     | { kind: "dropUnder" }

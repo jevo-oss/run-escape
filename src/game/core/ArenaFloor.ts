@@ -87,6 +87,9 @@ export class ArenaFloor {
     // falls on a fragile tile's shorter warning, and rent again it falls. Whole again once it's
     // fallen and back.
     readonly cracked: Uint8Array;
+    // 1 where a tile's fallen for good (doom's forever): it doesn't rebuild by itself, only
+    // raised (raiseTiles)
+    readonly lost: Uint8Array;
     // Where the floor's held (hold): no tile whose middle is within radius of x, y (world tiles)
     // falls before until (a tick); it cracks instead
     holds: { x: number; y: number; radius: number; until: number }[] = [];
@@ -155,6 +158,7 @@ export class ArenaFloor {
         this.layout = layoutFloor(def, this.sizeX, this.sizeY);
         this.hits = new Uint8Array(count);
         this.cracked = new Uint8Array(count);
+        this.lost = new Uint8Array(count);
         this.by = new Int32Array(count).fill(NONE);
         this.script = def.script;
         this.loopSeconds = def.loopSeconds;
@@ -436,7 +440,7 @@ export class ArenaFloor {
                 fell.push(tileX, tileY);
                 // Back by itself, if it's a floor or a tile that rebuilds
                 const after = this.layout.rebuild[i] >= 0 ? this.layout.rebuild[i] : rebuild?.after;
-                if (after && after > 0 && this.restoreAt[i] === NONE) {
+                if (after && after > 0 && this.restoreAt[i] === NONE && !this.lost[i]) {
                     this.restoreAt[i] = tick + this.ticks(after);
                     this.restoredAt[i] =
                         this.restoreAt[i] + Math.max(1, this.ticks(rebuild?.rise ?? REBUILD_RISE));
@@ -555,6 +559,14 @@ export class ArenaFloor {
                 break;
             }
             case "drop":
+                // For good, whatever it splits (the Archive's seams as Ocellus takes up the Blade)
+                if (action.forever) {
+                    const tiles = this.group(action.group).flatMap((i) =>
+                        slabTiles(this.layout, i),
+                    );
+                    this.doom(tiles, tick, tick + this.dropWarn, true);
+                    break;
+                }
                 // All of it or none (whole): an island going is one piece fewer, not a split
                 if (action.whole) {
                     const tiles = this.group(action.group).filter((i) => this.canFall(i));
@@ -1102,11 +1114,12 @@ export class ArenaFloor {
 
     // The floor held round a point (world tiles) till a tick: nothing whose middle is within
     // radius falls before then, it cracks instead (an anchor thrown down). What's going there
-    // already is kept, cracked; what's gone stays gone.
+    // already is kept, cracked, but what's going for good (doom); what's gone stays gone.
     hold(x: number, y: number, radius: number, until: number, tick: number): void {
         this.holds.push({ x, y, radius, until });
         this.forTilesWithin(x, y, radius, (i) => {
-            if (this.dropWarnAt[i] === NONE || this.dropAt[i] <= tick) {
+            // Not what's going for good (doom): that's for its own rule to keep
+            if (this.dropWarnAt[i] === NONE || this.dropAt[i] <= tick || this.lost[i]) {
                 return;
             }
             for (const j of slabTiles(this.layout, i)) {
@@ -1116,6 +1129,121 @@ export class ArenaFloor {
                 this.cracked[j] = 1;
             }
         });
+    }
+
+    // Tiles (floor indices) that fall whatever splits or holds, warned from from and gone at at;
+    // forever, they never rebuild by themselves. A solid tile too: the end of the floor. Ones
+    // already going keep their time.
+    doom(tiles: number[], from: number, at: number, forever: boolean): void {
+        for (const i of tiles) {
+            if (!this.layout.mask[i] || this.layout.type[i] === TYPE_PILLAR) {
+                continue;
+            }
+            if (forever) {
+                this.lost[i] = 1;
+                // Back by a rebuild that's coming: not now
+                if (this.restoreAt[i] !== NONE && this.rebuilt[i]) {
+                    this.restoreAt[i] = NONE;
+                    this.restoredAt[i] = NONE;
+                    this.rebuilt[i] = 0;
+                }
+            }
+            if (this.dropWarnAt[i] !== NONE) {
+                continue;
+            }
+            this.dropWarnAt[i] = from;
+            this.dropAt[i] = Math.max(from + 1, at);
+            this.riseAt[i] = NONE;
+            this.warnAt[i] = NONE;
+            this.cueAt[i] = from;
+            this.cueBold[i] = 1;
+        }
+    }
+
+    // Tiles still to fall that won't now: they stay, cracked (an unleash that an anchor stood on)
+    spare(tiles: number[], tick: number): void {
+        for (const i of tiles) {
+            // (one due this tick hasn't gone yet: the floor's stepped after its boss)
+            if (this.dropWarnAt[i] === NONE || this.dropAt[i] < tick) {
+                continue;
+            }
+            this.dropWarnAt[i] = NONE;
+            this.dropAt[i] = NONE;
+            this.cueAt[i] = NONE;
+            this.cracked[i] = 1;
+            this.lost[i] = 0;
+        }
+    }
+
+    // Tiles fallen (or going) that come back up from at, for good or not: a ring the void took,
+    // the floor rebuilt as Ocellus dies
+    raiseTiles(tiles: number[], at: number): void {
+        for (const i of tiles) {
+            this.lost[i] = 0;
+            if (this.dropAt[i] === NONE) {
+                continue;
+            }
+            if (this.dropAt[i] > at) {
+                // Not gone yet: it isn't to go
+                this.dropWarnAt[i] = NONE;
+                this.dropAt[i] = NONE;
+                this.cueAt[i] = NONE;
+                continue;
+            }
+            this.restoreAt[i] = at;
+            this.restoredAt[i] = at + this.restoreTicks;
+            this.rebuilt[i] = 0;
+        }
+    }
+
+    // Whether a tile's floor that's there and staying: not gone or going, nor a pillar
+    isStanding(i: number): boolean {
+        return (
+            i >= 0 &&
+            this.layout.mask[i] === 1 &&
+            this.dropWarnAt[i] === NONE &&
+            this.layout.type[i] !== TYPE_PILLAR
+        );
+    }
+
+    // The standing tiles that taking these away would leave cut off from all of seeds (4-way)
+    cutOff(tiles: number[], seeds: number[]): number[] {
+        const count = this.sizeX * this.sizeY;
+        const open = new Uint8Array(count);
+        for (let i = 0; i < count; i++) {
+            open[i] = this.isStanding(i) ? 1 : 0;
+        }
+        for (const i of tiles) {
+            open[i] = 0;
+        }
+        const queue = seeds.filter((i) => open[i] === 1);
+        for (const i of queue) {
+            open[i] = 2;
+        }
+        while (queue.length > 0) {
+            const i = queue.pop()!;
+            const x = i % this.sizeX;
+            const y = Math.floor(i / this.sizeX);
+            for (const [nx, ny] of [
+                [x + 1, y],
+                [x - 1, y],
+                [x, y + 1],
+                [x, y - 1],
+            ]) {
+                const n = nx + ny * this.sizeX;
+                if (nx >= 0 && ny >= 0 && nx < this.sizeX && ny < this.sizeY && open[n] === 1) {
+                    open[n] = 2;
+                    queue.push(n);
+                }
+            }
+        }
+        const cut: number[] = [];
+        for (let i = 0; i < count; i++) {
+            if (open[i] === 1) {
+                cut.push(i);
+            }
+        }
+        return cut;
     }
 
     // Whether a tile's held from falling at a tick (hold)

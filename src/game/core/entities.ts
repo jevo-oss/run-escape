@@ -72,6 +72,10 @@ export type BossWindup = {
     rift?: number;
     // A discharge's (BossAttackDef.discharge): its gaps' middles, in radians, fixed as it began
     gaps?: number[];
+    // An unleash's (BossAttackDef.unleash): the group it's to take, and whether an anchor's
+    // stood on it since it began (it holds)
+    group?: string;
+    anchored?: boolean;
     // What the boss has taken while winding it up, towards breaking it (BossAttackDef.breakable)
     taken?: number;
 };
@@ -119,8 +123,13 @@ export type BossPhase = {
     // up again at pauseEnd
     riseTick?: number;
     pauseEnd?: number;
+    // Its new form comes this far into its threshold (BossPhasesDef threshold.form), till then
+    // the last phase's
+    formTick?: number;
     // When the finale's over and it falls
     finaleEnd?: number;
+    // Groups fallen to its unleashes (BossAttackDef.unleash) this phase
+    unleashed?: number;
 };
 
 // Enemies walking to a boss to be absorbed (BossAttackDef summon.walkTo)
@@ -225,6 +234,30 @@ export type BossState = {
     };
     // One's due but waiting for expert's projectile to land: no more of expert's own meanwhile
     ordealHeld?: boolean;
+    // Up in the air (BossPhasesDef lift): from its threshold, dragged down till downEnd (an
+    // anchor's), and when it last left or reached the ground, for how high it's drawn
+    lift?: { downEnd: number; changeTick: number; up: boolean };
+    // When each group of its spaced attacks can next be used (BossAttackDef.spaced)
+    spacedUntil?: Record<string, number>;
+    // The floor's rings (BossPhasesDef rings): the next to fall, when, and the tiles each one
+    // that's fallen took (the last first back)
+    rings?: { next: number; dueTick: number; taken: number[][]; startTick: number };
+};
+
+// A hero's hitpoints torn out by a boss (BossAttackDef.siphon): flying from (fromX, fromY) to (x,
+// y) till landTick, then drifting back to the boss; caught by its hero, or the boss
+export type SoulFragment = {
+    uid: number;
+    hero: number;
+    bossUid: number;
+    attack: BossAttackDef;
+    hp: number;
+    x: number;
+    y: number;
+    fromX: number;
+    fromY: number;
+    startTick: number;
+    landTick: number;
 };
 
 // A rhythm of a boss's (BossAttackDef.cycle) since startTick: when each player
