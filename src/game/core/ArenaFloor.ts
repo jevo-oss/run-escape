@@ -337,6 +337,11 @@ export class ArenaFloor {
         return Math.round(seconds * this.ticksPerSecond);
     }
 
+    // The world tile of a tile's index
+    tileOf(i: number): { x: number; y: number } {
+        return { x: this.x0 + (i % this.sizeX), y: this.y0 + Math.floor(i / this.sizeX) };
+    }
+
     index(tileX: number, tileY: number): number {
         const x = tileX - this.x0;
         const y = tileY - this.y0;
@@ -550,6 +555,16 @@ export class ArenaFloor {
                 break;
             }
             case "drop":
+                // All of it or none (whole): an island going is one piece fewer, not a split
+                if (action.whole) {
+                    const tiles = this.group(action.group).filter((i) => this.canFall(i));
+                    if (def.drop.islands || !this.splits(tiles)) {
+                        for (const i of tiles) {
+                            this.drop(i % this.sizeX, Math.floor(i / this.sizeX), tick, tick);
+                        }
+                    }
+                    break;
+                }
                 for (const i of this.group(action.group)) {
                     const tiles = slabTiles(this.layout, i);
                     if (def.drop.islands || !this.splits(tiles)) {

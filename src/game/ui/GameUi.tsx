@@ -4613,6 +4613,17 @@ function BossBar({ mapId, client }: { mapId: string; client: GameClient }): JSX.
                     />
                 </div>
             )}
+            {boss.fight?.charge && (
+                <div className="ui-boss-charge">
+                    <div className="ui-boss-charge-name">{tl(boss.fight.charge.name)}</div>
+                    <div className="ui-boss-bar ui-boss-charge-bar">
+                        <div
+                            className="ui-boss-fill ui-boss-fill-charge"
+                            style={{ transform: `scaleX(${boss.fight.charge.fraction})` }}
+                        />
+                    </div>
+                </div>
+            )}
             {boss.fight && (
                 <div className="ui-boss-status">
                     {boss.fight.otherWorld && !boss.fight.guard

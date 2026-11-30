@@ -1315,6 +1315,14 @@
         height: 10px;
     }
 
+    .ui-boss-charge-bar {
+        height: 6px;
+    }
+
+    .ui-boss-charge-name {
+        font-size: 11px;
+    }
+
     .ui-boss-status {
         font-size: 14px;
     }

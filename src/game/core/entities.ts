@@ -68,6 +68,10 @@ export type BossWindup = {
     // Where it's cast from, where that isn't where the boss is as it begins (toMiddle's leap):
     // a gaze's shadows are from here from the start (BossAttackDef.cover)
     at?: { x: number; y: number };
+    // A rift's (BossAttackDef.rift): its portal's uid
+    rift?: number;
+    // A discharge's (BossAttackDef.discharge): its gaps' middles, in radians, fixed as it began
+    gaps?: number[];
     // What the boss has taken while winding it up, towards breaking it (BossAttackDef.breakable)
     taken?: number;
 };
@@ -350,6 +354,32 @@ export type GroundHazard = {
 
 // A fight's anchor thrown down (FightAbilityDef.anchor), by hero, standing from from till until
 // (ticks); and the boss its chain caught, by uid, held till then
+// A boss's hand turning about the arena's middle (BossAttackDef.hand, BossPhasesDef hands): at
+// angle (radians) at startTick, there from then
+export type BossHand = {
+    enemyUid: number;
+    attack: BossAttackDef;
+    x: number;
+    y: number;
+    angle: number;
+    startTick: number;
+    // Which of its phase's hands it is
+    slot: number;
+};
+
+// A discharge's ring on its way out (BossAttackDef.discharge), from startTick; who it's hit, by
+// hero
+export type BossDischarge = {
+    enemyUid: number;
+    attack: BossAttackDef;
+    x: number;
+    y: number;
+    gaps: number[];
+    startTick: number;
+    endTick: number;
+    hit: number[];
+};
+
 export type Anchor = {
     hero: number;
     x: number;
@@ -548,6 +578,14 @@ export type Enemy = {
     // One of a boss's totems (BossPhasesDef): its hitpoints are the charge it
     // still needs, and it can't die
     totemOf?: Enemy;
+    // A charge's (EnemyDef.charge): what it's taken towards its full, and the boss that stood it
+    // there (BossPhasesDef stands)
+    charge?: number;
+    chargeOf?: Enemy;
+    // A boss's form for its phase (BossPhasesDef look): what it stands as, in place of its def's
+    // idle
+    formIdleSeq?: number;
+    formWalkSeq?: number;
     // Walking to this boss to be absorbed (BossAttackDef summon.walkTo)
     walksTo?: Enemy;
     // Rolling straight on, so far a tick, till endTick (Ba-Ba's cracked boulder:
@@ -673,6 +711,12 @@ export type Projectile = {
     orbit?: Orbit;
     // Splits at its first hit (WeaponDef.split); gone once it has
     split?: { count: number; damage: number; pierce: number };
+    // Steering into a rift's mouth to come out by its boss (BossAttackDef.rift): that portal's
+    // uid, until it's through; and once it's been through a portal, which (it goes through one)
+    via?: number;
+    through?: number;
+    // Out of a rift by its boss: so much more damage to it (BossAttackDef.rift behindDamage)
+    behind?: { enemyUid: number; damage: number };
     // Fired as its weapon's special (WeaponDef.siphon): what it deals heals the player
     siphon?: boolean;
     // Ticks left
@@ -1325,6 +1369,8 @@ type SimEventBody =
       }
     // A boss said something over its head
     | { type: "bossShout"; enemyUid: number; text: string }
+    // A hero through a portal (Sim.portals), from where they were to where they came out
+    | { type: "portal"; x: number; y: number; toX: number; toY: number }
     // Any enemy said something over its head, with a sound (a polymorphed sheep's "Baa!"), up for
     // seconds if it's not as long as overhead chat
     | {

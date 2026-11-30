@@ -396,6 +396,8 @@ export function getSpotAnimIds(): number[] {
         // An anchor's landing, and its chain (FightAbilityDef.anchor)
         addImpact(map.fight?.ability?.anchor?.land);
         add(map.fight?.ability?.anchor?.chainSpotAnim);
+        // Its gates' mouths (ArenaFeatures.gates)
+        add(...(map.features?.gates ?? []).flatMap((gate) => [gate.spotAnim, gate.passSpotAnim]));
     }
     // The Tombs' button
     for (const map of ALL_MAPS) {
@@ -452,7 +454,16 @@ export function getSpotAnimIds(): number[] {
             add(attack.ground?.smother?.healSpotAnim, attack.ground?.smother?.smotheredSpotAnim);
             add(...(attack.impactSpotAnims ?? []));
             addImpact(attack.impact);
+            // A rift's mouths, opening and shutting (BossAttackDef.rift)
+            add(attack.rift?.spotAnim, attack.rift?.openSpotAnim, attack.rift?.closeSpotAnim);
         }
+        // Its phases' own thresholds, and what it devours (BossPhasesDef phases)
+        for (const phase of enemy.boss?.phases?.phases ?? []) {
+            add(phase.threshold?.spotAnim, phase.devours?.spotAnim);
+            addImpact(phase.threshold?.impact);
+        }
+        // What's thrown up as a charge throws its boss off (EnemyDef.charge)
+        add(enemy.charge?.spotAnim);
         // A meteor falling and its shadow, and what's left of it when it's stopped; what a boss
         // raises against a gaze throws up (BossDef.gazeWard)
         for (const attack of enemy.boss?.attacks ?? []) {
@@ -951,14 +962,18 @@ export class GameAssets {
                 ? { kind: "obj", key: "npc:" + enemy.id, objId: enemy.objId, count: 1 }
                 : { kind: "npc", key: "npc:" + enemy.id, npcId: enemy.npcId, seqIds },
         ];
-        // Its other looks, with the same animations
+        // Its other looks, with the same animations, or each with its own (EnemyDef.lookSeqs)
+        const lookSeqs = enemy.lookSeqs;
+        if (lookSeqs && requests[0].kind === "npc") {
+            requests[0].seqIds = lookSeqs[0];
+        }
         enemy.looks?.forEach((npcId, variant) => {
             if (variant > 0) {
                 requests.push({
                     kind: "npc",
                     key: getEnemyModelKey(enemy, variant),
                     npcId,
-                    seqIds,
+                    seqIds: lookSeqs?.[variant] ?? seqIds,
                 });
             }
         });

@@ -5508,6 +5508,7 @@ export class GameClient implements GameFrameHandler {
                     totems: phase.totems.map((totem) =>
                         phase.stage === "shield" ? 0 : 1 - Math.max(0, totem.hp) / totem.maxHp,
                     ),
+                    charge: sim.chargeOf(shownBoss),
                     curseAttacks: sim.curse?.attacksLeft,
                     parasiteSeconds: parasite
                         ? Math.max(0, (parasite.burstTick - sim.tick) / TICKS_PER_SECOND)

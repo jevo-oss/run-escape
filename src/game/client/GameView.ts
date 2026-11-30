@@ -3023,7 +3023,8 @@ export class GameView {
             return;
         }
         const scale = polymorph && look ? getPolymorphScale(enemy, polymorph) : enemy.scale;
-        const idleSeq = look?.idleSeq ?? def.idleSeq;
+        // (a boss's form for its phase stands as its own, BossPhasesDef look)
+        const idleSeq = look?.idleSeq ?? enemy.formIdleSeq ?? def.idleSeq;
         const deathSeq = look?.deathSeq ?? def.deathSeq;
         // (a golden sheep fighting on: a headbutt for every attack)
         const attackSeq = look ? (look.attackSeq ?? -1) : enemy.attackSeq;
@@ -3064,7 +3065,7 @@ export class GameView {
         } else {
             const moving =
                 Math.abs(enemy.x - enemy.prevX) + Math.abs(enemy.y - enemy.prevY) > 0.002;
-            const walkSeq = look?.walkSeq ?? def.walkSeq;
+            const walkSeq = look?.walkSeq ?? enemy.formWalkSeq ?? def.walkSeq;
             anim = model.getAnim(moving && enemy.frozen === 0 ? walkSeq : idleSeq);
             // Offset by uid so a crowd doesn't move in lockstep
             frame = anim.getFrame(tick + enemy.uid * 7);

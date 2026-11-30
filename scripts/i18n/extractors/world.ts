@@ -115,6 +115,9 @@ function enemyMessages(): Messages {
         put(messages, `enemy.${enemy.id}.name`, enemy.name);
         put(messages, `enemy.${enemy.id}.spawn`, enemy.spawnMessage);
         put(messages, `enemy.${enemy.id}.shield`, enemy.shield?.message);
+        // What a charge says as it's full (EnemyDef.charge: the Blade refusing Ocellus)
+        put(messages, `enemy.${enemy.id}.charge.shout`, enemy.charge?.shout);
+        put(messages, `enemy.${enemy.id}.charge.message`, enemy.charge?.message);
         enemy.chat?.forEach((line, i) => put(messages, `enemy.${enemy.id}.chat.${i}`, line));
         if (enemy.boss) {
             walkBoss(messages, enemy.id, enemy.boss, [], effects);

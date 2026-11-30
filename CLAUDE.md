@@ -61,6 +61,8 @@ go stale. Add anything that cost you time to work out.
 | Ocellus, the Archive's Heart: the fight's plan         | `docs/design/ocellus.md` (its section 13: being built)                 |
 | Ocellus's ids; his arena, its floor and its lights     | `content/ocellus.ts`, `archiveHeart.ts`, `maps/archiveHeart.ts`        |
 | His attacks, the Anchor; a floor held, cracked, rent   | `content/archiveHeart.ts`, `Sim.fireAnchor`, `ArenaFloor.hold`, `rend` |
+| Portals: his gates and rifts, through for all          | `core/portals.ts`, `Sim.portals`, `BossFightView.drawPortals`          |
+| The Blade, its hands and discharge; a phase's form     | `EnemyDef.charge`, `Sim.hands`, `Sim.enterPhase`, `BossPhasesDef`      |
 | Bosses asleep on a map to walk round (`MapDef.lairs`)  | `Sim.stepLair`, `docs/DEVELOPMENT.md` (A hero of their own)            |
 | Burning a real place to ruins (any town)               | `src/game/scaperune/ruins.ts`, `rs/config/loctype/LocOverrides.ts`     |
 | Zachariah as the player: his model and his buttons     | `src/game/content/justiciarKit.ts`, `Sim.useKitAbility`                |

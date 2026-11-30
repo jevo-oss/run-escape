@@ -245,6 +245,7 @@ import {
     PlayerEffectDef,
     PolymorphEffect,
     PolymorphKind,
+    PortalMouthDef,
     PowerUpDef,
     PowerUpEffect,
     QuartersDef,
@@ -316,6 +317,8 @@ import {
 import {
     ActivePowerUp,
     Anchor,
+    BossDischarge,
+    BossHand,
     BossIntro,
     BossPhase,
     BossQuarters,
@@ -381,6 +384,15 @@ import {
 } from "./floorLayout";
 import { fm } from "./fmath";
 import { gazeOccluders, hiddenFrom } from "./gazeSight";
+import {
+    Portal,
+    crossesMouth,
+    mouthAlong,
+    mouthFront,
+    portalOpen,
+    portalWays,
+    throughMouth,
+} from "./portals";
 import { type Brazier, ColdRule } from "./rules/ColdRule";
 import { RealmLayer, RealmRule } from "./rules/RealmRule";
 import { RootRule } from "./rules/RootRule";
@@ -442,6 +454,30 @@ const TO_MIDDLE_THERE = 0.25;
 // A step round the rim (BossAttackDef.rim): the spots round it it's tried at, and how much chance
 // (radians) there is in which of those far round it takes
 const RIM_TURNS = 32;
+// Portals (Sim.portals): how near the face of a mouth a hero touches it, and how square on they
+// must be pressing into it (the cosine); how far out of the twin they come, past their own
+// radius; how long they're untouchable going through, and how long before that portal takes them
+// again; the least life a bolt has left out of the far side
+const PORTAL_TOUCH = 0.3;
+const PORTAL_INTO = 0.5;
+const PORTAL_OUT = 0.4;
+const PORTAL_SAFE_SECONDS = 0.4;
+const PORTAL_AGAIN_SECONDS = 1.5;
+const PORTAL_BOLT_TICKS = 40;
+// A gate's flash as a hero goes through (ArenaFeatures.gates passSpotAnim)
+const GATE_PASS_TICKS = 30;
+// A hero's bolt goes into a rift's twin (BossAttackDef.rift) from within this many tiles in front
+// of it, aimed this far past its face
+const RIFT_AIM = 6;
+const RIFT_AIM_PAST = 0.6;
+// Where a rift's twin is tried, round from straight behind the player (radians), on floor
+const RIFT_TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05];
+// A rift's bullets start this far in front of its twin's face
+const RIFT_BULLET_OUT = 0.4;
+// What stands for a phase comes up out of the floor in this long (its spawnSpotAnim)
+const STOOD_SPOT_TICKS = 90;
+// A charge's boss (EnemyDef.charge) thrown off it, over these seconds
+const CHARGE_FLING_SECONDS = 0.6;
 const RIM_CHANCE = 1.2;
 // How far back a ground attack's trail can reach (GroundPatternDef spots "trail"): each hero's
 // last this many seconds of where they stood are kept
@@ -1203,8 +1239,14 @@ export type Hero = {
     // While the sled lasts: how much faster they go, and until when
     sledEndTick: number;
     sledSpeed: number;
-    // When a boss's tether can next hurt them (BossAttackDef.tether)
+    // When a boss's tether can next hurt them (BossAttackDef.tether), and its hand
+    // (BossAttackDef.hand)
     tetherHitTick?: number;
+    handHitTick?: number;
+    // When each portal (by uid) can next take them (PORTAL_AGAIN after one did)
+    portalReady?: Map<number, number>;
+    // The island (a phase's devours group) they're on, since when, and whether it's begun to go
+    island?: { group: string; since: number; going: boolean };
     // What a boss has done to them: dragged across to it (BossAttackDef.onHit),
     // from where they were to where they're going over these ticks
     // (and held there until holdEnd, the boss standing over them)
@@ -1956,6 +1998,23 @@ export class Sim {
     pools: GroundPool[] = [];
     // Beams from bosses to their partners (BossAttackDef.tether)
     tethers: BossTether[] = [];
+    // Portals open or opening: a map's gates (ArenaFeatures.gates) and bosses' rifts
+    // (BossAttackDef.rift)
+    portals: Portal[] = [];
+    // A boss's hands turning (BossAttackDef.hand), and its discharges' rings going out
+    // (BossAttackDef.discharge)
+    hands: BossHand[] = [];
+    discharges: BossDischarge[] = [];
+    // A floor's groups as sets (floorGroup), and what the portals and charges have done, for the
+    // bots' counts and the tests: heroes through portals, bolts through rifts, charges full,
+    // islands devoured
+    private readonly floorGroups = new Map<string, Set<number>>();
+    private chargesStood = false;
+    portalsTaken = 0;
+    boltsThroughRifts = 0;
+    refusals = 0;
+    islandsDevoured = 0;
+    private devourSaid = false;
     // Hits still to land, a moment after their swing
     private pendingHits: PendingHit[] = [];
     private kitCasts: KitCast[] = [];
@@ -4128,6 +4187,9 @@ export class Sim {
             // Poison finished them
             return;
         }
+        if (this.portals.length > 0) {
+            this.stepPortals();
+        }
         if (this.heroes.length > 1) {
             this.stepRevives();
         }
@@ -4195,6 +4257,13 @@ export class Sim {
         this.stepPools();
         this.stepBurningScenery();
         this.stepTethers();
+        if (this.hands.length > 0) {
+            this.stepHands();
+        }
+        this.stepDischarges();
+        if (this.chargesStood) {
+            this.stepCharges();
+        }
         this.stepEnemyProjectiles();
         this.stepBossFight();
         this.stepGoldenSheep();
@@ -13557,6 +13626,7 @@ export class Sim {
                 // What it begins its first phase with, as it does each later one (the seal)
                 ...(opener && { opener: boss.def.boss!.attacks.find((a) => a.name === opener) }),
             };
+            this.enterPhase(boss, 0, this.tick);
             return;
         }
         const shieldMax = Math.round(boss.maxHp * (phases.phases[0].shield ?? 0));
@@ -13792,7 +13862,10 @@ export class Sim {
         phase.opener = next.opener
             ? boss.def.boss!.attacks.find((a) => a.name === next.opener)
             : undefined;
-        const threshold = phases.threshold;
+        // The fight's threshold, with what this phase's own changes (Ocellus's reach into the Heart)
+        const threshold = phases.threshold && { ...phases.threshold, ...next.threshold };
+        // Its form, gates and what stands for it from now, its hands from the threshold's end
+        this.enterPhase(boss, phase.index, this.tick + secondsToTicks(threshold?.seconds ?? 0));
         if (threshold) {
             const state = boss.bossState!;
             const end = this.tick + secondsToTicks(threshold.seconds);
@@ -13875,6 +13948,7 @@ export class Sim {
             if (
                 !enemy.dead &&
                 (enemy.totemOf === boss ||
+                    enemy.chargeOf === boss ||
                     enemy.walksTo === boss ||
                     (enemy.def.bursts && enemy.spawnedBy === boss.uid))
             ) {
@@ -13882,6 +13956,7 @@ export class Sim {
             }
         }
         this.clearBossAttacks();
+        this.portals = [];
         // Its phases' light goes back to the map's
         if (this.lighting && boss.def.boss?.phases?.phases.some((p) => p.light !== undefined)) {
             this.dimTo(this.baseAmbient, PHASE_LIGHT_SECONDS);
@@ -13895,6 +13970,9 @@ export class Sim {
         this.hazards = [];
         this.tethers = [];
         this.quarters = undefined;
+        this.hands = [];
+        this.discharges = [];
+        this.portals = this.portals.filter((portal) => portal.kind === "gate");
         const current = this.hero;
         for (const hero of this.heroes) {
             this.use(hero);
@@ -14566,6 +14644,11 @@ export class Sim {
             this.animateStatues(attack, this.rowStatues(rows), attack.statues?.windupSeq);
         }
         const delay = secondsToTicks(pattern.delay ?? 0);
+        // Out of the far mouth of its rift (BulletPatternDef.origin "rift"), just in front of it
+        const rift =
+            pattern.origin === "rift"
+                ? this.portals.find((portal) => portal.uid === windup.rift)?.b
+                : undefined;
         this.emitters.push({
             enemyUid: enemy.uid,
             attack,
@@ -14576,8 +14659,14 @@ export class Sim {
             aim,
             damage: this.getBossDamage(enemy, attack),
             ambient: !channel,
-            originX: pattern.origin === "target" ? windup.targets[0]?.x : undefined,
-            originY: pattern.origin === "target" ? windup.targets[0]?.y : undefined,
+            originX:
+                pattern.origin === "target"
+                    ? windup.targets[0]?.x
+                    : rift && rift.x + rift.nx * RIFT_BULLET_OUT,
+            originY:
+                pattern.origin === "target"
+                    ? windup.targets[0]?.y
+                    : rift && rift.y + rift.ny * RIFT_BULLET_OUT,
             ...(rows && { rows, startTick: this.tick }),
         });
         // Rings that hold come one at a time: each volley's is in before the next, and the last's
@@ -14612,6 +14701,10 @@ export class Sim {
             state.windup = undefined;
             this.killEnemy(boss);
             return;
+        }
+        if (phase.stage === "hp") {
+            this.stepHandsDue(boss, phase);
+            this.stepDevour(boss, phase);
         }
         const ambients = phase.stage === "finale" ? undefined : phases.phases[phase.index].ambients;
         // Not through an ordeal (Ba-Ba's rolling stones): only what it calls for, meanwhile; nor
@@ -14941,7 +15034,12 @@ export class Sim {
         // Whoever's nearest now: a tracking spread's aim, a closing ring's middle
         const target = this.nearestHero(boss.x, boss.y).player;
         if (spread && pattern.track) {
-            emitter.angle = fm.atan2(target.y - boss.y, target.x - boss.x);
+            // From a rift's twin, aimed from there (BulletPatternDef.origin "rift")
+            const from = pattern.origin === "rift" && emitter.originX !== undefined;
+            emitter.angle = fm.atan2(
+                target.y - (from ? emitter.originY! : boss.y),
+                target.x - (from ? emitter.originX! : boss.x),
+            );
         }
         const around = spread ? undefined : pattern.around;
         // Tiles out from the boss's middle it starts (BulletPatternDef.from)
@@ -15833,6 +15931,12 @@ export class Sim {
         });
         bullets.step(targets);
         this.boltsOnBosses();
+        if (this.portals.length > 0) {
+            this.bulletsThroughPortals();
+        }
+        if (this.chargesStood) {
+            this.bulletsOnCharges();
+        }
         const current = this.hero;
         bullets.hits.forEach((hit, i) => {
             if (hit === -1 || this.runOver) {
@@ -16908,6 +17012,20 @@ export class Sim {
             windup.targets = [{ x: player.x, y: player.y }];
         }
         state.windup = windup;
+        // Its rift, there from the start (BossAttackDef.rift)
+        if (attack.rift) {
+            this.openRift(enemy, attack, windup, landTick);
+        }
+        // A discharge's gaps, fixed now and shown till it goes (BossAttackDef.discharge), and what
+        // stands at the middle for it pulsing
+        if (attack.discharge) {
+            windup.gaps = this.dischargeGaps(enemy, attack, landTick);
+            const stood = this.enemies.find((e) => e.chargeOf === enemy && !e.dead);
+            if (attack.spotAnim !== undefined) {
+                const at = stood ?? this.arenaMiddle;
+                this.addEffect(attack.spotAnim, at.x, at.y, 0, landTick - startTick, stood?.uid);
+            }
+        }
         // A spell it channels: its guard's down till it's cast, a tick past so a summon's walkers
         // take it on (BossAttackDef.channel)
         if (attack.channel) {
@@ -19027,6 +19145,841 @@ export class Sim {
         return partner && { boss, partner };
     }
 
+    // ---- Portals, a phase's hands and discharges, and what stands for it (Ocellus's) ----
+
+    // Where a boss's hands and discharges turn about: the arena's middle (ArenaFeatures.rise)
+    get arenaMiddle(): { x: number; y: number } {
+        const arena = this.bossArena;
+        return (
+            this.map.features?.rise ?? {
+                x: (arena.minX + arena.maxX) / 2,
+                y: (arena.minY + arena.maxY) / 2,
+            }
+        );
+    }
+
+    // A phase of a boss on its hitpoints begins (its first as it turns up, the rest at their
+    // thresholds): its form, its map's gates opened or shut, what stands at the arena's middle for
+    // it, and its hands, there from its threshold's end
+    private enterPhase(boss: Enemy, index: number, from: number): void {
+        const phase = boss.def.boss?.phases?.phases[index];
+        if (!phase) {
+            return;
+        }
+        if (phase.look) {
+            boss.variant = phase.look.variant;
+            boss.formIdleSeq = phase.look.idleSeq;
+            boss.formWalkSeq = phase.look.walkSeq ?? phase.look.idleSeq;
+        }
+        this.setGates(phase.gates === true);
+        const standing = this.enemies.find((e) => e.chargeOf === boss && !e.dead);
+        if (standing && standing.def.id !== phase.stands) {
+            this.vanish(standing);
+        }
+        if (phase.stands && standing?.def.id !== phase.stands) {
+            const stood = this.standFor(boss, getEnemy(phase.stands));
+            // He comes to it, reaching for it, from the side the nearest hero's on (so he's seen)
+            if (stood) {
+                const near = this.nearestHero(stood.x, stood.y).player;
+                let ux = near.x - stood.x;
+                let uy = near.y - stood.y;
+                const length = fm.hypot(ux, uy);
+                [ux, uy] = length < 0.01 ? [0, 1] : [ux / length, uy / length];
+                const beside = stood.radius + boss.radius + 0.4;
+                boss.x = boss.prevX = stood.x + ux * beside;
+                boss.y = boss.prevY = stood.y + uy * beside;
+                boss.yaw = yawFromVector(-ux, -uy);
+            }
+        }
+        this.hands = this.hands.filter((hand) => hand.enemyUid !== boss.uid);
+        phase.hands?.forEach((hand, slot) => {
+            if (hand.below === undefined) {
+                this.addHand(boss, phase.hands!, slot, from);
+            }
+        });
+    }
+
+    // The map's gates (ArenaFeatures.gates), open from now or shut
+    private setGates(open: boolean): void {
+        const gates = this.map.features?.gates;
+        if (!gates) {
+            return;
+        }
+        const up = this.portals.some((portal) => portal.kind === "gate");
+        if (open && !up) {
+            for (const gate of gates) {
+                this.portals.push({
+                    uid: this.nextUid++,
+                    kind: "gate",
+                    a: gate.a,
+                    b: gate.b,
+                    openTick: this.tick,
+                    closeTick: Infinity,
+                    island: gate.island,
+                });
+            }
+        } else if (!open && up) {
+            this.portals = this.portals.filter((portal) => portal.kind !== "gate");
+        }
+    }
+
+    // What stands at the arena's middle for a phase (BossPhasesDef stands): the Blade, charged
+    private standFor(boss: Enemy, def: EnemyDef): Enemy | undefined {
+        const at = this.arenaMiddle;
+        const one = this.spawnEnemy(def, "normal", at);
+        if (!one) {
+            return undefined;
+        }
+        one.x = one.prevX = at.x;
+        one.y = one.prevY = at.y;
+        one.chargeOf = boss;
+        one.charge = 0;
+        this.chargesStood = true;
+        one.xp = 0;
+        one.noDrops = true;
+        one.yaw = 0;
+        // Coming up out of the floor (EnemyDef.spawnSpotAnim)
+        if (def.spawnSpotAnim !== undefined) {
+            this.addEffect(def.spawnSpotAnim, at.x, at.y, 0, STOOD_SPOT_TICKS);
+        }
+        return one;
+    }
+
+    // How full what stands for a boss is (EnemyDef.charge), for its bar
+    chargeOf(boss: Enemy): { name: string; fraction: number } | undefined {
+        if (!this.chargesStood) {
+            return undefined;
+        }
+        const stood = this.enemies.find((e) => e.chargeOf === boss && !e.dead);
+        return (
+            stood && {
+                name: stood.def.name,
+                fraction: (stood.charge ?? 0) / stood.def.charge!.full,
+            }
+        );
+    }
+
+    // The enemies charged rather than hurt, up (EnemyDef.charge)
+    private get charged(): Enemy[] {
+        const found: Enemy[] = [];
+        for (const enemy of this.enemies) {
+            if (enemy.chargeOf && !enemy.dead) {
+                found.push(enemy);
+            }
+        }
+        return found;
+    }
+
+    // Charged by so much: full, it throws its boss off once its boss is free (stepCharges)
+    private chargeUp(enemy: Enemy, amount: number): void {
+        const charge = enemy.def.charge;
+        if (!charge) {
+            return;
+        }
+        enemy.charge = Math.min(charge.full, (enemy.charge ?? 0) + amount);
+        enemy.flash = 5;
+    }
+
+    // What's full throws its boss off, as soon as it's free to reach for it: beside it, thrown
+    // fling tiles away, stunned with its guard down, hit for its share; then it starts again
+    private stepCharges(): void {
+        for (const enemy of this.charged) {
+            const charge = enemy.def.charge!;
+            const boss = enemy.chargeOf!;
+            const state = boss.bossState;
+            if (
+                (enemy.charge ?? 0) < charge.full ||
+                boss.dead ||
+                !state ||
+                state.phase?.pauseEnd !== undefined ||
+                state.leap ||
+                boss.flung ||
+                this.runOver
+            ) {
+                continue;
+            }
+            enemy.charge = 0;
+            // Reaching for it, from the side it was on
+            let ux = boss.x - enemy.x;
+            let uy = boss.y - enemy.y;
+            let length = fm.hypot(ux, uy);
+            if (length < 0.01) {
+                ux = 0;
+                uy = 1;
+                length = 1;
+            }
+            ux /= length;
+            uy /= length;
+            const beside = enemy.radius + boss.radius + 0.2;
+            const fromX = enemy.x + ux * beside;
+            const fromY = enemy.y + uy * beside;
+            let toX = fromX;
+            let toY = fromY;
+            for (let d = charge.fling; d > 0; d -= 0.5) {
+                const x = fromX + ux * d;
+                const y = fromY + uy * d;
+                if (this.isWalkableTile(Math.floor(x), Math.floor(y))) {
+                    toX = x;
+                    toY = y;
+                    break;
+                }
+            }
+            boss.x = boss.prevX = fromX;
+            boss.y = boss.prevY = fromY;
+            boss.flung = {
+                fromX,
+                fromY,
+                toX,
+                toY,
+                startTick: this.tick,
+                endTick: this.tick + secondsToTicks(CHARGE_FLING_SECONDS),
+            };
+            if (charge.spotAnim !== undefined) {
+                this.addEffect(charge.spotAnim, enemy.x, enemy.y, 0, 60, enemy.uid);
+            }
+            if (charge.shout) {
+                this.emit({ type: "bossShout", enemyUid: boss.uid, text: charge.shout });
+            }
+            if (charge.message) {
+                this.emit({ type: "notice", message: charge.message });
+            }
+            // Its share first, then its guard: the share isn't doubled
+            const source = this.damageSource;
+            this.damageSource = "other";
+            this.damageEnemy(boss, Math.round(boss.maxHp * charge.share), 0, enemy.x, enemy.y, 0);
+            this.damageSource = source;
+            if (!boss.dead) {
+                state.stunGraceEnd = 0;
+                this.dropGuard(boss, charge.stun, true, "refused");
+                if (charge.seq !== undefined) {
+                    boss.anim = "attack";
+                    boss.attackSeq = charge.seq;
+                    boss.animStart = this.tick;
+                }
+            }
+            this.emit({
+                type: "bossAttack",
+                enemyId: boss.def.id,
+                sound: -1,
+                x: enemy.x,
+                y: enemy.y,
+            });
+            this.refusals++;
+        }
+    }
+
+    // Its boss's bullets that reach what it stood there stop on it, and charge it
+    private bulletsOnCharges(): void {
+        const charged = this.charged;
+        if (charged.length === 0) {
+            return;
+        }
+        const bullets = this.bullets;
+        for (const enemy of charged) {
+            const charge = enemy.def.charge!;
+            for (let i = bullets.count - 1; i >= 0; i--) {
+                const slot = bullets.order[i];
+                if (this.bulletSources[bullets.source[slot]]?.enemy !== enemy.chargeOf) {
+                    continue;
+                }
+                const dx = enemy.x - bullets.x[slot];
+                const dy = enemy.y - bullets.y[slot];
+                const reach = bullets.radius[slot] + enemy.radius;
+                if (dx * dx + dy * dy <= reach * reach) {
+                    bullets.remove(i);
+                    this.chargeUp(enemy, charge.bullet);
+                }
+            }
+        }
+    }
+
+    // One of a phase's hands (BossPhasesDef hands), from tick on, turned from the first of its
+    // boss's (or, the first, from the side away from the nearest hero)
+    private addHand(
+        boss: Enemy,
+        hands: NonNullable<BossPhasesDef["phases"][number]["hands"]>,
+        slot: number,
+        from: number,
+    ): void {
+        const attack = boss.def.boss!.attacks.find((a) => a.name === hands[slot].attack);
+        if (!attack?.hand) {
+            return;
+        }
+        const at = this.arenaMiddle;
+        const first = this.hands.find((hand) => hand.enemyUid === boss.uid);
+        const target = this.nearestHero(at.x, at.y).player;
+        const base = first
+            ? this.handAngle(first, from)
+            : fm.atan2(target.y - at.y, target.x - at.x) + Math.PI;
+        this.hands.push({
+            enemyUid: boss.uid,
+            attack,
+            x: at.x,
+            y: at.y,
+            angle: base + ((hands[slot].turn ?? 0) * Math.PI) / 180,
+            startTick: from,
+            slot,
+        });
+    }
+
+    // A phase's hands that come with its hitpoints down (BossPhasesDef hands below)
+    private stepHandsDue(boss: Enemy, phase: BossPhase): void {
+        const hands = boss.def.boss!.phases!.phases[phase.index].hands;
+        if (!hands || phase.pauseEnd !== undefined) {
+            return;
+        }
+        hands.forEach((hand, slot) => {
+            if (
+                hand.below !== undefined &&
+                boss.hp <= boss.maxHp * hand.below &&
+                !this.hands.some((h) => h.enemyUid === boss.uid && h.slot === slot)
+            ) {
+                this.addHand(boss, hands, slot, this.tick);
+            }
+        });
+    }
+
+    // Where a hand points at tick (radians), and the middle of its notch then, tiles out
+    handAngle(hand: BossHand, tick = this.tick): number {
+        const turn = (hand.attack.hand!.turn * Math.PI) / 180;
+        return hand.angle + (turn * (tick - hand.startTick)) / TICKS_PER_SECOND;
+    }
+
+    handNotch(hand: BossHand, tick = this.tick): number {
+        const notch = hand.attack.hand!.notch;
+        const t = (tick - hand.startTick) / TICKS_PER_SECOND;
+        const middle = (notch.near + notch.far) / 2;
+        return middle + ((notch.far - notch.near) / 2) * fm.sin((t / notch.period) * Math.PI * 2);
+    }
+
+    // Whether a circle radius round x, y is across a hand at tick: on its line, and not wholly in
+    // its notch
+    onHand(hand: BossHand, x: number, y: number, radius: number, tick = this.tick): boolean {
+        const def = hand.attack.hand!;
+        const angle = this.handAngle(hand, tick);
+        const dirX = fm.cos(angle);
+        const dirY = fm.sin(angle);
+        const along = (x - hand.x) * dirX + (y - hand.y) * dirY;
+        const side = Math.abs((x - hand.x) * -dirY + (y - hand.y) * dirX);
+        if (
+            side > def.width / 2 + radius ||
+            along < def.from - radius ||
+            along > def.reach + radius
+        ) {
+            return false;
+        }
+        const notch = this.handNotch(hand, tick);
+        const half = def.notch.width / 2;
+        return !(along - radius >= notch - half && along + radius <= notch + half);
+    }
+
+    // Each hand, once it's there, hurts whoever's across it, each of them once an interval (the
+    // boss kneeling at a threshold, it's still)
+    private stepHands(): void {
+        for (const hand of this.hands) {
+            if (this.tick < hand.startTick) {
+                continue;
+            }
+            const boss = this.enemies.find((e) => e.uid === hand.enemyUid);
+            if (!boss || boss.dead || boss.bossState?.phase?.pauseEnd !== undefined) {
+                continue;
+            }
+            this.forEachHeroInReach(() => {
+                const hero = this.hero;
+                const player = this.player;
+                if (
+                    this.runOver ||
+                    this.tick < (hero.handHitTick ?? 0) ||
+                    !this.onHand(hand, player.x, player.y, player.radius)
+                ) {
+                    return;
+                }
+                hero.handHitTick = this.tick + secondsToTicks(hand.attack.hand!.interval);
+                this.bossHit(boss.def.id, boss, hand.attack, this.getBossDamage(boss, hand.attack));
+            });
+        }
+    }
+
+    // A discharge's gaps (BossAttackDef.discharge), fixed as it begins: one where each of its
+    // boss's hands will be as it goes out, and the rest evenly round from the first
+    private dischargeGaps(boss: Enemy, attack: BossAttackDef, landTick: number): number[] {
+        const discharge = attack.discharge!;
+        const hands = this.hands.filter((hand) => hand.enemyUid === boss.uid);
+        const at = this.arenaMiddle;
+        const target = this.nearestHero(at.x, at.y).player;
+        const base = hands[0]
+            ? this.handAngle(hands[0], landTick)
+            : fm.atan2(target.y - at.y, target.x - at.x) + Math.PI;
+        const gaps: number[] = [];
+        for (let i = 0; i < discharge.gaps; i++) {
+            gaps.push(base + (i * Math.PI * 2) / discharge.gaps);
+        }
+        return gaps;
+    }
+
+    // How far out a discharge's ring is at tick
+    dischargeRadius(discharge: BossDischarge, tick = this.tick): number {
+        const def = discharge.attack.discharge!;
+        return def.from + (def.speed * (tick - discharge.startTick)) / TICKS_PER_SECOND;
+    }
+
+    // Whether a circle radius round x, y is wholly in one of a discharge's gaps
+    inDischargeGap(
+        attack: BossAttackDef,
+        gaps: number[],
+        middle: { x: number; y: number },
+        x: number,
+        y: number,
+        radius: number,
+    ): boolean {
+        const away = fm.hypot(x - middle.x, y - middle.y);
+        if (away <= radius) {
+            return false;
+        }
+        const half =
+            (attack.discharge!.gapWidth * Math.PI) / 360 - (Math.PI / 2 - fm.acos(radius / away));
+        const angle = fm.atan2(y - middle.y, x - middle.x);
+        return gaps.some((gap) => {
+            const off = Math.abs(
+                ((((angle - gap) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
+            );
+            return off <= half;
+        });
+    }
+
+    // Each discharge's ring going out: whoever it passes over, out of its gaps, is hit, once
+    private stepDischarges(): void {
+        if (this.discharges.length === 0) {
+            return;
+        }
+        this.discharges = this.discharges.filter((discharge) => discharge.endTick > this.tick);
+        for (const discharge of this.discharges) {
+            const boss = this.enemies.find((e) => e.uid === discharge.enemyUid);
+            if (!boss || boss.dead) {
+                continue;
+            }
+            const def = discharge.attack.discharge!;
+            const radius = this.dischargeRadius(discharge);
+            this.forEachHeroInReach(() => {
+                const player = this.player;
+                const index = this.hero.index;
+                if (this.runOver || discharge.hit.includes(index)) {
+                    return;
+                }
+                const away = fm.hypot(player.x - discharge.x, player.y - discharge.y);
+                if (
+                    Math.abs(away - radius) > def.width / 2 + player.radius ||
+                    this.inDischargeGap(
+                        discharge.attack,
+                        discharge.gaps,
+                        discharge,
+                        player.x,
+                        player.y,
+                        player.radius,
+                    )
+                ) {
+                    return;
+                }
+                discharge.hit.push(index);
+                this.bossHit(
+                    boss.def.id,
+                    boss,
+                    discharge.attack,
+                    this.getBossDamage(boss, discharge.attack),
+                );
+            });
+        }
+    }
+
+    // A rift (BossAttackDef.rift) as its attack begins: one mouth behind the boss, turned to it,
+    // and its twin behind the player, turned to them, on floor if there's floor there
+    private openRift(boss: Enemy, attack: BossAttackDef, windup: BossWindup, landTick: number) {
+        const rift = attack.rift!;
+        const player = this.player;
+        let ux = player.x - boss.x;
+        let uy = player.y - boss.y;
+        const length = Math.max(0.001, fm.hypot(ux, uy));
+        ux /= length;
+        uy /= length;
+        const a = {
+            x: boss.x - ux * rift.near,
+            y: boss.y - uy * rift.near,
+            nx: ux,
+            ny: uy,
+            half: rift.half,
+        };
+        const wanted = this.rng.range(rift.behind[0], rift.behind[1]);
+        // Round from the way to the boss, to the side what stands for it is on (Ocellus's Blade),
+        // so it's seen beside them, and the Blade can be put between
+        const stood = this.enemies.find((e) => e.chargeOf === boss && !e.dead);
+        // (which way round from the way to the boss the Blade is)
+        const cross = stood ? uy * (stood.x - player.x) - ux * (stood.y - player.y) : 0;
+        const side = Math.abs(cross) > 0.1 ? Math.sign(cross) : this.rng.chance(0.5) ? 1 : -1;
+        const round = (side * (this.rng.range(rift.turn[0], rift.turn[1]) * Math.PI)) / 180;
+        const toBossX = -ux;
+        const toBossY = -uy;
+        const baseX = toBossX * fm.cos(round) - toBossY * fm.sin(round);
+        const baseY = toBossX * fm.sin(round) + toBossY * fm.cos(round);
+        let bx = player.x + baseX * wanted;
+        let by = player.y + baseY * wanted;
+        search: for (const turn of RIFT_TURNS) {
+            const cos = fm.cos(turn * side);
+            const sin = fm.sin(turn * side);
+            const dx = baseX * cos - baseY * sin;
+            const dy = baseX * sin + baseY * cos;
+            for (const d of [wanted, rift.behind[0], rift.behind[0] - 1.5, rift.behind[0] - 3]) {
+                const x = player.x + dx * d;
+                const y = player.y + dy * d;
+                if (this.isWalkableTile(Math.floor(x), Math.floor(y))) {
+                    bx = x;
+                    by = y;
+                    break search;
+                }
+            }
+        }
+        const toX = player.x - bx;
+        const toY = player.y - by;
+        const toLength = Math.max(0.001, fm.hypot(toX, toY));
+        const b = { x: bx, y: by, nx: toX / toLength, ny: toY / toLength, half: rift.half };
+        // One of its at a time
+        this.portals = this.portals.filter(
+            (portal) => !(portal.kind === "rift" && portal.enemyUid === boss.uid),
+        );
+        const portal: Portal = {
+            uid: this.nextUid++,
+            kind: "rift",
+            a,
+            b,
+            openTick: this.tick,
+            closeTick: landTick + secondsToTicks(rift.seconds),
+            enemyUid: boss.uid,
+        };
+        this.portals.push(portal);
+        windup.rift = portal.uid;
+    }
+
+    // A portal that takes what crosses it now: open, and a gate whose island's floor is there at
+    // both mouths
+    portalUsable(portal: Portal): boolean {
+        if (!portalOpen(portal, this.tick)) {
+            return false;
+        }
+        const floor = this.floor;
+        if (portal.kind !== "gate" || !floor) {
+            return true;
+        }
+        for (const mouth of [portal.a, portal.b]) {
+            const i = floor.index(
+                Math.floor(mouth.x + mouth.nx * 0.7),
+                Math.floor(mouth.y + mouth.ny * 0.7),
+            );
+            if (i >= 0 && floor.isGone(i, this.tick)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Rifts shut on time, and each hero walking into a mouth comes out of its twin
+    private stepPortals(): void {
+        const tick = this.tick;
+        // (the view plays a rift's opening and shutting at its ends, BossFightView.drawPortals)
+        if (this.portals.some((portal) => tick >= portal.closeTick)) {
+            this.portals = this.portals.filter((portal) => tick < portal.closeTick);
+        }
+        if (this.portals.length === 0) {
+            return;
+        }
+        const current = this.hero;
+        for (const hero of this.heroes) {
+            if (this.isUp(hero) && !hero.drag) {
+                this.use(hero);
+                this.heroThroughPortal(hero);
+            }
+        }
+        this.use(current);
+    }
+
+    // Touching a mouth's face and pressing into it: out of the twin, untouchable a moment, and not
+    // taken by that portal again for a while
+    private heroThroughPortal(hero: Hero): void {
+        const player = this.player;
+        const pressing = fm.hypot(hero.moveX, hero.moveY);
+        if (pressing < 0.1 || this.introHolds || this.hold) {
+            return;
+        }
+        for (const portal of this.portals) {
+            if (
+                this.tick < (hero.portalReady?.get(portal.uid) ?? 0) ||
+                !this.portalUsable(portal)
+            ) {
+                continue;
+            }
+            for (const [from, to] of portalWays(portal)) {
+                const front = mouthFront(from, player.x, player.y);
+                const along = mouthAlong(from, player.x, player.y);
+                const into = -(hero.moveX * from.nx + hero.moveY * from.ny) / pressing;
+                if (
+                    front > player.radius + PORTAL_TOUCH ||
+                    front < -player.radius ||
+                    Math.abs(along) > from.half ||
+                    into < PORTAL_INTO
+                ) {
+                    continue;
+                }
+                this.takePortal(hero, portal, from, to, along);
+                return;
+            }
+        }
+    }
+
+    private takePortal(
+        hero: Hero,
+        portal: Portal,
+        from: PortalMouthDef,
+        to: PortalMouthDef,
+        along: number,
+    ): void {
+        const player = this.player;
+        const out = player.radius + PORTAL_OUT;
+        // The same side of the way they're going as they went in (throughMouth)
+        let x = to.x + to.nx * out + to.ny * along;
+        let y = to.y + to.ny * out - to.nx * along;
+        if (!isCircleFree(this.grid, x, y, player.radius)) {
+            x = to.x + to.nx * out;
+            y = to.y + to.ny * out;
+        }
+        this.emit({ type: "portal", x: player.x, y: player.y, toX: x, toY: y });
+        const pass = this.map.features?.gates?.find((gate) => gate.a === portal.a)?.passSpotAnim;
+        if (pass !== undefined) {
+            this.addEffect(
+                pass,
+                from.x - from.nx * 0.3,
+                from.y - from.ny * 0.3,
+                0,
+                GATE_PASS_TICKS,
+            );
+            this.addEffect(pass, to.x - to.nx * 0.3, to.y - to.ny * 0.3, 0, GATE_PASS_TICKS);
+        }
+        player.x = player.prevX = x;
+        player.y = player.prevY = y;
+        player.facingX = to.nx;
+        player.facingY = to.ny;
+        hero.glideX = hero.glideY = 0;
+        (hero.portalReady ??= new Map()).set(
+            portal.uid,
+            this.tick + secondsToTicks(PORTAL_AGAIN_SECONDS),
+        );
+        player.invulnerable = Math.max(
+            player.invulnerable,
+            HIT_INVULNERABLE_TICKS + secondsToTicks(PORTAL_SAFE_SECONDS),
+        );
+        this.portalsTaken++;
+    }
+
+    // A hero's bolt aimed at a boss through its rift: fired from in front of the twin, into it, to
+    // come out by the boss (BossAttackDef.rift)
+    private aimThroughRift(projectile: Projectile, target: Enemy): void {
+        const player = this.player;
+        for (const portal of this.portals) {
+            if (
+                portal.kind !== "rift" ||
+                portal.enemyUid !== target.uid ||
+                !this.portalUsable(portal)
+            ) {
+                continue;
+            }
+            const front = mouthFront(portal.b, player.x, player.y);
+            const along = mouthAlong(portal.b, player.x, player.y);
+            if (front > 0.2 && front < RIFT_AIM && Math.abs(along) < RIFT_AIM / 2) {
+                projectile.via = portal.uid;
+                const x = portal.b.x - portal.b.nx * RIFT_AIM_PAST;
+                const y = portal.b.y - portal.b.ny * RIFT_AIM_PAST;
+                const length = Math.max(0.001, fm.hypot(x - player.x, y - player.y));
+                projectile.vx = ((x - player.x) / length) * projectile.speed;
+                projectile.vy = ((y - player.y) / length) * projectile.speed;
+                projectile.yaw = yawFromVector(projectile.vx, projectile.vy);
+                return;
+            }
+        }
+    }
+
+    // Where a hero's bolt steers while it's on its way into a rift (Projectile.via), or undefined
+    // once it's shut
+    private riftAim(projectile: Projectile): { x: number; y: number } | undefined {
+        const portal = this.portals.find((p) => p.uid === projectile.via);
+        if (!portal || !this.portalUsable(portal)) {
+            projectile.via = undefined;
+            return undefined;
+        }
+        return {
+            x: portal.b.x - portal.b.nx * RIFT_AIM_PAST,
+            y: portal.b.y - portal.b.ny * RIFT_AIM_PAST,
+        };
+    }
+
+    // A hero's bolt crossing a mouth comes out of the twin, turned with it, once: gates either way,
+    // a rift only into its twin (out by its boss, behind its guard)
+    private boltThroughPortal(projectile: Projectile): void {
+        for (const portal of this.portals) {
+            if (!this.portalUsable(portal)) {
+                continue;
+            }
+            for (const [from, to] of portalWays(portal)) {
+                if (portal.kind === "rift" && from !== portal.b) {
+                    continue;
+                }
+                const along = crossesMouth(
+                    from,
+                    projectile.prevX,
+                    projectile.prevY,
+                    projectile.x,
+                    projectile.y,
+                );
+                if (along === undefined) {
+                    continue;
+                }
+                const out = throughMouth(
+                    from,
+                    to,
+                    projectile.x,
+                    projectile.y,
+                    projectile.vx,
+                    projectile.vy,
+                );
+                projectile.x = out.x;
+                projectile.y = out.y;
+                projectile.prevX = out.x - out.vx;
+                projectile.prevY = out.y - out.vy;
+                projectile.vx = out.vx;
+                projectile.vy = out.vy;
+                projectile.yaw = yawFromVector(out.vx, out.vy);
+                projectile.through = portal.uid;
+                projectile.via = undefined;
+                projectile.life = Math.max(projectile.life, PORTAL_BOLT_TICKS);
+                if (portal.kind === "rift") {
+                    const boss = this.enemies.find((e) => e.uid === portal.enemyUid);
+                    const rift = boss?.def.boss?.attacks.find((a) => a.rift)?.rift;
+                    projectile.behind = rift && { enemyUid: boss!.uid, damage: rift.behindDamage };
+                    this.boltsThroughRifts++;
+                }
+                return;
+            }
+        }
+    }
+
+    // A boss's bullets crossing a mouth come out of the twin, turned with it, once; never back
+    // through a rift of their own attack's
+    private bulletsThroughPortals(): void {
+        const bullets = this.bullets;
+        for (let i = 0; i < bullets.count; i++) {
+            const slot = bullets.order[i];
+            if (bullets.through[slot] !== 0 || bullets.wait[slot] > 0) {
+                continue;
+            }
+            const rifted = this.bulletSources[bullets.source[slot]]?.attack.rift !== undefined;
+            for (const portal of this.portals) {
+                if ((rifted && portal.kind === "rift") || !this.portalUsable(portal)) {
+                    continue;
+                }
+                let crossed = false;
+                for (const [from, to] of portalWays(portal)) {
+                    const along = crossesMouth(
+                        from,
+                        bullets.prevX[slot],
+                        bullets.prevY[slot],
+                        bullets.x[slot],
+                        bullets.y[slot],
+                    );
+                    if (along === undefined) {
+                        continue;
+                    }
+                    const out = throughMouth(
+                        from,
+                        to,
+                        bullets.x[slot],
+                        bullets.y[slot],
+                        bullets.vx[slot],
+                        bullets.vy[slot],
+                    );
+                    bullets.x[slot] = out.x;
+                    bullets.y[slot] = out.y;
+                    bullets.prevX[slot] = out.x - out.vx;
+                    bullets.prevY[slot] = out.y - out.vy;
+                    bullets.vx[slot] = out.vx;
+                    bullets.vy[slot] = out.vy;
+                    bullets.through[slot] = 1;
+                    crossed = true;
+                    break;
+                }
+                if (crossed) {
+                    break;
+                }
+            }
+        }
+    }
+
+    // A phase's islands (BossPhasesDef devours): a hero on one too long, it starts to go
+    private stepDevour(boss: Enemy, phase: BossPhase): void {
+        const devours = boss.def.boss!.phases!.phases[phase.index].devours;
+        const floor = this.floor;
+        if (!devours || !floor || phase.pauseEnd !== undefined) {
+            return;
+        }
+        const current = this.hero;
+        for (const hero of this.heroes) {
+            this.use(hero);
+            const player = this.player;
+            const i = floor.index(Math.floor(player.x), Math.floor(player.y));
+            const group =
+                !this.isUp(hero) || i < 0
+                    ? undefined
+                    : devours.groups.find((name) => this.floorGroup(name).has(i));
+            if (!group) {
+                hero.island = undefined;
+                continue;
+            }
+            if (hero.island?.group !== group) {
+                hero.island = { group, since: this.tick, going: false };
+            }
+            const island = hero.island;
+            if (island.going || this.tick - island.since < secondsToTicks(devours.after)) {
+                continue;
+            }
+            island.going = true;
+            this.floorAct({ kind: "drop", group, whole: true });
+            this.islandsDevoured++;
+            if (devours.spotAnim !== undefined) {
+                const tiles = floor.layout.groups.get(group) ?? [];
+                for (let k = 0; k < tiles.length; k += 7) {
+                    const { x, y } = floor.tileOf(tiles[k]);
+                    this.addEffect(
+                        devours.spotAnim,
+                        x + 0.5,
+                        y + 0.5,
+                        0,
+                        secondsToTicks(devours.warn),
+                    );
+                }
+            }
+            if (devours.message && !this.devourSaid) {
+                this.devourSaid = true;
+                this.emit({ type: "notice", message: devours.message });
+            }
+        }
+        this.use(current);
+    }
+
+    // A floor group's tiles as a set, made the first time it's asked for
+    private floorGroup(name: string): Set<number> {
+        let set = this.floorGroups.get(name);
+        if (!set) {
+            set = new Set(this.floor?.layout.groups.get(name) ?? []);
+            this.floorGroups.set(name, set);
+        }
+        return set;
+    }
+
     // Each tether, once it's armed, hurts whoever's across it, each of them once an interval
     private stepTethers(): void {
         if (this.tethers.length === 0) {
@@ -19146,6 +20099,26 @@ export class Sim {
         });
         this.landBlastExtras(enemy, windup);
         this.queueFollow(enemy, attack);
+        // A ring going out from the arena's middle, its gaps as they were shown (Ocellus's
+        // Discharge)
+        const discharge = attack.discharge;
+        if (discharge) {
+            const at = this.arenaMiddle;
+            this.discharges.push({
+                enemyUid: enemy.uid,
+                attack,
+                x: at.x,
+                y: at.y,
+                gaps: windup.gaps ?? [],
+                startTick: this.tick,
+                endTick:
+                    this.tick +
+                    Math.ceil(
+                        ((discharge.to - discharge.from) / discharge.speed) * TICKS_PER_SECOND,
+                    ),
+                hit: [],
+            });
+        }
         // Done, it heals (a ritual finished)
         if (attack.heal) {
             enemy.hp = Math.min(enemy.maxHp, enemy.hp + Math.round(enemy.maxHp * attack.heal));
@@ -20699,6 +21672,11 @@ export class Sim {
                     this.rng.range(0.85, 1.15),
             ),
         );
+        // Charged, not hurt (EnemyDef.charge: Ocellus's Blade)
+        if (enemy.def.charge) {
+            this.chargeUp(enemy, damage);
+            return 0;
+        }
         const phase = enemy.bossState?.phase;
         // All a hit can get at is its shield, in a fight with totems
         const shielded = phase !== undefined && phase.stage !== "hp";
@@ -22897,6 +23875,10 @@ export class Sim {
             }
         }
         found.sort((a, b) => a.distSq - b.distSq);
+        // What's charged, not hurt (EnemyDef.charge), only when there's nothing else
+        if (this.chargesStood && found.some((f) => f.enemy.def.charge)) {
+            found.sort((a, b) => Number(!!a.enemy.def.charge) - Number(!!b.enemy.def.charge));
+        }
         return found.slice(0, count).map((f) => f.enemy);
     }
 
@@ -22956,6 +23938,9 @@ export class Sim {
                 target,
                 fm.atan2(target.y - player.y, target.x - player.x),
             );
+            if (this.portals.length > 0) {
+                this.aimThroughRift(projectile, target);
+            }
             if (siphon) {
                 projectile.siphon = true;
                 projectile.damage *= siphon.damage;
@@ -23525,9 +24510,11 @@ export class Sim {
                 : undefined;
             const target =
                 aimedAt && (!aimedAt.dead || aimedAt.deathSeq > deaths) ? aimedAt : undefined;
+            // Into a rift's twin first, to come out by the boss (Projectile.via)
+            const via = projectile.via !== undefined ? this.riftAim(projectile) : undefined;
             if (target) {
-                const dx = target.x - projectile.x;
-                const dy = target.y - projectile.y;
+                const dx = (via ?? target).x - projectile.x;
+                const dy = (via ?? target).y - projectile.y;
                 const len = fm.hypot(dx, dy);
                 if (len > 0.001) {
                     projectile.vx = (dx / len) * projectile.speed;
@@ -23537,6 +24524,9 @@ export class Sim {
             }
             projectile.x += projectile.vx;
             projectile.y += projectile.vy;
+            if (this.portals.length > 0 && projectile.through === undefined) {
+                this.boltThroughPortal(projectile);
+            }
             // A floor's pillar stops it (FloorTileType "pillar")
             if (
                 this.floor?.hasPillars &&
@@ -23636,6 +24626,10 @@ export class Sim {
         }
         if (weapon) {
             damage *= this.slayerScale(weapon, enemy);
+        }
+        // Out of a rift by its boss, behind its guard (BossAttackDef.rift)
+        if (projectile.behind?.enemyUid === enemy.uid) {
+            damage *= projectile.behind.damage;
         }
         // An enchanted bolt's effect, now and then (the Armadyl crossbow)
         const procs = weapon?.boltProcs;

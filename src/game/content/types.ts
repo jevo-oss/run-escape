@@ -319,6 +319,26 @@ export type EnemyDef = {
     // On a map of two worlds, hurt only in this one: the Awakened Whisperer, out of reach in the
     // realm
     hurtIn?: 0 | 1;
+    // Can't be hurt, only charged (Ocellus's Blade, stood by its boss's phase, BossPhasesDef
+    // stands): its boss's bullets that reach it (and stop there) give it bullet, a hero's hits
+    // what they'd have done. Aimed at last of all. Full, its boss (the enemy that stood it there)
+    // is thrown fling tiles off it, stunned stun seconds with its guard down (BossDef.guard), and
+    // hit for share of its hitpoints, saying shout, spotAnim on it; then it starts again.
+    charge?: {
+        full: number;
+        bullet: number;
+        share: number;
+        stun: number;
+        fling: number;
+        shout?: string;
+        spotAnim?: number;
+        message?: string;
+        // Its boss's animation as it's thrown off
+        seq?: number;
+    };
+    // With looks: the seqs baked on each look, by index (all of them on each when unset), for a
+    // boss whose forms each play their own (Ocellus's)
+    lookSeqs?: number[][];
 };
 
 export type EnemySpawnsDef = {
@@ -531,8 +551,10 @@ export type BulletPatternDef = {
     // the boss picks no other ring that holds until the last is in (BossState.ringsUntil).
     hold?: number;
     // Rings and spirals: out from where the nearest player stood as it began (a thrown boulder
-    // bursting where it lands), rather than from the boss
-    origin?: "target";
+    // bursting where it lands), rather than from the boss. rift: out of the far mouth of the rift
+    // its attack opened (BossAttackDef.rift), a tracking spread aimed from there (Ocellus's Rift
+    // Volley, from behind you)
+    origin?: "target" | "rift";
     // Walls: straight down the arena (south), whoever's where (Ba-Ba's boulders, from her altar)
     heading?: "south";
     // Walls: count lanes side by side, the gap's lane (ends included) moving at most this many from
@@ -1314,6 +1336,55 @@ export type BossAttackDef = {
     // damage, each of them once every interval (the Scarab Mages' sand). Drawn as spotAnim laid
     // along it. Used as it lands, or as an ambient (BossPhasesDef ambients).
     tether?: { partner: string; width: number; seconds: number; interval: number; warn: number };
+    // A rift (a pair of portals, ArenaFeatures.gates' kind) opened as it begins: one mouth near
+    // tiles behind the boss, turned to it, its twin behind tiles from the player, turn degrees
+    // round from the way to the boss (to the side what stands for the boss is on, BossPhasesDef
+    // stands, else either), turned to them, on floor if it can be. half: each mouth's half width.
+    // It closes
+    // seconds after it lands. A pattern with origin "rift" comes out of the twin; the boss's own
+    // bullets never go back through it, and a hero's bolts fired into the twin come out by the
+    // boss, behind its guard, for behind times their damage (Ocellus's Rift Volley). Drawn as
+    // spotAnim, openSpotAnim as it opens and closeSpotAnim as it shuts.
+    rift?: {
+        near: number;
+        behind: [number, number];
+        turn: [number, number];
+        seconds: number;
+        half: number;
+        behindDamage: number;
+        spotAnim: number;
+        openSpotAnim?: number;
+        closeSpotAnim?: number;
+        // Drawn glowing in this colour (0xRRGGBB): the gates' orange portal made a rift's purple
+        tint?: number;
+    };
+    // A hand that turns about the arena's middle (ArenaFeatures.rise) all the time, a phase's
+    // (BossPhasesDef hands): a line width tiles across from from tiles out to reach, turning turn
+    // degrees a second, hurting whoever's across it for the attack's damage, each of them once
+    // every interval seconds. A notch notch.width long in it, its middle going in and out between
+    // notch.near and notch.far tiles over notch.period seconds, is the way through. Drawn as a
+    // strip on the floor, its notch left out (Ocellus's Blade's hand).
+    hand?: {
+        from: number;
+        reach: number;
+        width: number;
+        turn: number;
+        interval: number;
+        notch: { width: number; near: number; far: number; period: number };
+    };
+    // A ring that goes out from the arena's middle as it lands, from tiles out to to, speed tiles
+    // a second, width tiles thick, hurting whoever it passes over once: but for gaps of gapWidth
+    // degrees, one where each of the phase's hands is as it goes and the rest evenly round, gaps
+    // in all. Its way, and its gaps, are shown on the floor through its windup (Ocellus's
+    // Discharge).
+    discharge?: {
+        from: number;
+        to: number;
+        speed: number;
+        width: number;
+        gaps: number;
+        gapWidth: number;
+    };
     cycle?: {
         period: number;
         stagger: number;
@@ -1528,6 +1599,39 @@ export type BossPhasesDef = {
         // The scene's ambient through this phase (LightingDef), faded to over a couple of seconds
         // and back as the boss falls: an enrage that darkens the arena
         light?: number;
+        // Its form (EnemyDef.looks, by index) from its threshold on, standing as idleSeq and
+        // walking as walkSeq (idleSeq when unset: a form that never walks) (Ocellus's: the Keeper,
+        // reaching for the Blade, and the Blade in his root arm)
+        look?: { variant: number; idleSeq: number; walkSeq?: number };
+        // Its threshold into this phase, where it isn't the fight's (threshold): what's
+        // different. form: when (seconds in) its new look comes
+        threshold?: {
+            seconds?: number;
+            seq?: number;
+            shout?: string;
+            spotAnim?: number;
+            impact?: ImpactDef;
+            form?: number;
+        };
+        // Its map's gates (ArenaFeatures.gates) are open through this phase
+        gates?: boolean;
+        // An enemy that stands at the arena's middle (ArenaFeatures.rise) through this phase, rising
+        // there at its threshold, gone when a phase without it begins (Ocellus's Blade)
+        stands?: string;
+        // Its hands (BossAttackDef.hand, by name), there from its threshold's end, each turn
+        // degrees round from the first; one with below comes once its hitpoints are down to
+        // that share of its most
+        hands?: { attack: string; turn?: number; below?: number }[];
+        // An island (a floor group of these) a hero stays on for after seconds, it devours: the
+        // group shakes for warn seconds, spotAnim scattered over it, and drops; message the first
+        // time (Ocellus's islands)
+        devours?: {
+            groups: string[];
+            after: number;
+            warn: number;
+            spotAnim?: number;
+            message?: string;
+        };
     }[];
     // After the last blast (or, without totems, at no hitpoints left) it stands for seconds more
     // before it falls, using only these attacks (by name) interval seconds apart, opener first,
@@ -1817,6 +1921,11 @@ export type BossLookDef = {
     dark?: [number, number, number];
 };
 
+// A portal's mouth, in world tiles: its middle, the way its front faces (a unit vector, out of
+// it) and how far it reaches either side. Crossed from in front, what's crossing comes out of its
+// twin's front (Sim portals).
+export type PortalMouthDef = { x: number; y: number; nx: number; ny: number; half: number };
+
 // A statue a fight draws, and animates (BossAttackDef.statues), in world tiles:
 // its south-west tile, how many tiles across, and how the map turns it (rotation, 0 to 3).
 export type ArenaStatue = { x: number; y: number; size?: number; rotation?: number };
@@ -1850,6 +1959,19 @@ export type ArenaFeatures = {
     // rotation quarter turns, playing its own animation; glows: drawn unlit, a fire (the Awakened
     // Leviathan's broken boats and pillars, and a fire or two in them, which LightingDef lights).
     wreckage?: { x: number; y: number; locId: number; rotation?: number; glows?: boolean }[];
+    // Pairs of portals (PortalMouthDef), open in the phases that say so (BossPhasesDef gates): a
+    // hero walking into one mouth comes out of the other, and bolts and bullets crossing one come
+    // out of the other, turned with it. island: the floor group behind b, whose pair is shut
+    // while b's tile is gone; spotAnim: drawn at each mouth while it's open (Ocellus's gates to
+    // the islands)
+    gates?: {
+        a: PortalMouthDef;
+        b: PortalMouthDef;
+        island?: string;
+        spotAnim?: number;
+        // Played at both mouths as a hero goes through
+        passSpotAnim?: number;
+    }[];
 };
 
 // How a character fights, for the weapons only their class can find
@@ -3720,7 +3842,8 @@ export type FloorTriggerDef = {
 // aimed at falls (a boss's). arm: a trigger armed or disarmed. phase: one of FloorDef.phases.
 export type FloorActionDef = (
     | { kind: "pattern"; pattern: FloorPatternDef | string }
-    | { kind: "drop"; group: string }
+    // whole: all of the group at once or none of it, by the never-split rule (an island going)
+    | { kind: "drop"; group: string; whole?: boolean }
     | { kind: "raise"; group: string }
     | { kind: "slam"; group: string }
     | { kind: "dropUnder" }

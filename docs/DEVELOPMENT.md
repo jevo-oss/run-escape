@@ -1426,6 +1426,32 @@ A boss's fight is in its `BossDef` and `BossAttackDef`, with no boss named in `S
       tile as a fragile one near giving way. `guideText` gives the button's hint its own words.
       The bot's read is `anchorFightMove` and `anchorPress` (`bossReads.ts`); `ANCHOR=never` is
       `SMITE=0`.
+    - Portals (Ocellus's phase 2, `core/portals.ts`, `Sim.portals`): pairs of mouths, each a line
+      across the way it faces (`PortalMouthDef`). A map's `ArenaFeatures.gates` are open in the
+      phases that say `gates` (shut while the floor behind `b`, its `island`, is gone); a
+      `BossAttackDef.rift` opens a pair as its attack begins, one behind the boss and its twin
+      beside the player, shut `seconds` after it lands. A hero pressing into a mouth from just in
+      front of it comes out of the twin (`heroThroughPortal`: untouchable a moment, and that
+      portal won't take them again for 1.5 s); a hero's bolt or a boss's bullet crossing one comes
+      out of the twin turned with it, once (`boltThroughPortal`, `bulletsThroughPortals`,
+      `BulletPool.through`). A rift's one way for bolts, into the twin, and a bolt fired from in
+      front of the twin at its boss is aimed into it (`Projectile.via`), coming out behind the
+      boss for `behindDamage`. A pattern with `origin: "rift"` fires out of the twin. Co-op's
+      movement prediction doesn't know portals: the fight's solo.
+    - A phase of a boss on its hitpoints can have its own form (`phases[i].look`, an index into
+      `EnemyDef.looks`, with `lookSeqs` saying what each look bakes), its own changes to the
+      threshold into it (`phases[i].threshold`), an enemy standing at the arena's middle through it
+      (`stands`: Ocellus's Blade, an `EnemyDef.charge` that's charged, not hurt, by hits and more
+      by the boss's own bullets, and full throws its boss off, `stepCharges`), hands that turn
+      about the middle all the time (`hands`, each a `BossAttackDef.hand`: a line with a moving
+      notch, `Sim.hands`, `onHand`), and islands it devours (`devours`: a floor group a hero stays
+      on too long drops whole, `FloorActionDef` drop `whole`). `BossAttackDef.discharge` is a ring
+      out from the middle as it lands, with gaps where the hands are and evenly round
+      (`Sim.discharges`). `enterPhase` does a phase's changes as it begins. `BossFightView` draws
+      the portals (a gate's `spotAnim`, a rift's tinted), the hands' strips and the discharge's
+      warning and ring; the HUD's boss bar has the charge's bar under it (`BossView.fight.charge`).
+      The bot's read is `bladeFightMove` and `handPlan` (`bossReads.ts`); `GATES=never` never takes
+      a gate.
 - A map's `music` names an OSRS track, and its recording (from the OSRS Wiki) goes in
   `src/media/music` as the name in lower case with underscores: `the_bane_of_ashihama.ogg` for
   Phosani's Nightmare. `GameClient` finds the files with a glob, so a track can be named before

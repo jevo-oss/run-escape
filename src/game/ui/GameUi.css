@@ -3039,6 +3039,32 @@
     background: linear-gradient(#ffe48f, #d6922a);
 }
 
+/* What stands for a phase and is charged (EnemyDef.charge: Ocellus's Blade): a thinner bar of
+   its own under his, in the Blade's violet */
+.ui-boss-charge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+}
+
+.ui-boss-charge-name {
+    color: #d9b8ff;
+    font-size: 13px;
+    white-space: nowrap;
+    text-shadow: 1px 1px 0 #000;
+}
+
+.ui-boss-charge-bar {
+    flex: 1;
+    height: 8px;
+    background: #1c0b2e;
+}
+
+.ui-boss-fill-charge {
+    background: linear-gradient(#c58bff, #6a2bb8);
+}
+
 .ui-boss-totems {
     display: flex;
     gap: 4px;

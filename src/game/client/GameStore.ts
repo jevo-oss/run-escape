@@ -480,6 +480,8 @@ export type BossView = {
         guard?: "exposed" | "stunned";
         // How charged each totem is, 0 to 1
         totems: number[];
+        // What stands for its phase and is charged (EnemyDef.charge: Ocellus's Blade), 0 to 1
+        charge?: { name: string; fraction: number };
         curseAttacks?: number;
         parasiteSeconds?: number;
     };
