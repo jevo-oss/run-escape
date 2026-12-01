@@ -1592,13 +1592,13 @@ function walkHolds(sim: Sim, x: number, y: number): boolean {
 
 // Ocellus's Unleash takes the quadrant you stand on as it begins (BossAttackDef.unleash), so
 // while he may still cast one a person stands where they'd least mind losing: a quadrant whose
-// island's gone (its gate leads nowhere) before one whose gate is still a way across. How much
-// further (tiles) a spot on a quadrant worth keeping counts as, in clearSpot's score.
+// island's gone (its gate leads nowhere) before one whose gate is still a way across, or a stone
+// or the Heart. How much further (tiles) a spot anywhere else counts as, in clearSpot's score.
 const KEEP_QUADRANT = 1.5;
 
-// The floor's tiles (indices) the bot would rather Unleash didn't take now, or undefined while he
-// can't unleash: the quadrants whose island still stands
-function keptQuadrants(sim: Sim, boss: Enemy): Set<number> | undefined {
+// The floor's tiles (indices) the bot would rather give Unleash now, or undefined while he can't
+// unleash: the quadrants whose island's gone
+function spareQuadrants(sim: Sim, boss: Enemy): Set<number> | undefined {
     const state = boss.bossState;
     const phase = state?.phase;
     const unleash = boss.def.boss?.attacks.find((a) => a.unleash)?.unleash;
@@ -1610,18 +1610,18 @@ function keptQuadrants(sim: Sim, boss: Enemy): Set<number> | undefined {
     if ((phase.unleashed ?? 0) >= unleash.most) {
         return undefined;
     }
-    const kept = new Set<number>();
+    const spare = new Set<number>();
     for (const portal of sim.portals) {
-        if (portal.kind !== "gate" || !portal.island || !sim.portalUsable(portal)) {
+        if (portal.kind !== "gate" || !portal.island || sim.portalUsable(portal)) {
             continue;
         }
         const i = floor.index(Math.floor(portal.a.x), Math.floor(portal.a.y));
         const group = unleash.groups.find((g) => floor.layout.groups.get(g)?.includes(i));
         for (const tile of group ? (floor.layout.groups.get(group) ?? []) : []) {
-            kept.add(tile);
+            spare.add(tile);
         }
     }
-    return kept;
+    return spare.size > 0 ? spare : undefined;
 }
 
 // The nearest spot clear of everything coming, scored by the walk there and how far it is from
@@ -1636,7 +1636,7 @@ function clearSpot(
     const player = sim.player;
     let best: Point | undefined;
     let bestScore = Infinity;
-    const kept = keptQuadrants(sim, boss);
+    const spare = spareQuadrants(sim, boss);
     const floor = sim.floor;
     for (const ring of POCKET_RINGS) {
         for (let k = 0; k < POCKET_TURNS; k++) {
@@ -1646,7 +1646,7 @@ function clearSpot(
             const away = Math.hypot(x - boss.x, y - boss.y);
             const off = away < near ? near - away : away > far ? away - far : 0;
             const keep =
-                kept && floor && kept.has(floor.index(Math.floor(x), Math.floor(y)))
+                spare && floor && !spare.has(floor.index(Math.floor(x), Math.floor(y)))
                     ? KEEP_QUADRANT
                     : 0;
             const score = ring + off * 2 + keep;
@@ -1998,9 +1998,21 @@ export function anchorFightMove(sim: Sim, boss: Enemy, gates = true): Point | un
     if (stunned && !lifted) {
         return { x: 0, y: 0 };
     }
-    // The ring round him the crossbows reach from (under him, up over the Heart)
+    // The ring round him the crossbows reach from (under him, up over the Heart); too far for any
+    // straight walk to it (across the gaps of phase 3), the way round over the floor
     if (away < near || away > far) {
         const spot = clearSpot(sim, boss, near, far);
+        const short = spot && Math.hypot(spot.x - boss.x, spot.y - boss.y) > far + 2;
+        if (away > far + 2 && (!spot || short) && sim.floor) {
+            const floor = sim.floor;
+            const to = walkVia(sim, (i) => {
+                const tile = floor.tileOf(i);
+                return Math.hypot(tile.x + 0.5 - boss.x, tile.y + 0.5 - boss.y) < far;
+            });
+            if (to) {
+                return stepTo(sim, to);
+            }
+        }
         return spot ? towards(spot.x, spot.y) : undefined;
     }
     if (lifted) {

@@ -2271,7 +2271,11 @@ function runOnce(characterId: string, seed: number, gauntlet?: GauntletFightOpti
         const byEnemy = new Map<string, number>();
         for (const { event } of recentHits) {
             if (event.type === "playerHit") {
-                const key = event.enemyId + (event.elite ? " (elite)" : "");
+                // and by the attack that did it, for a boss's (its name on the hit)
+                const key =
+                    event.enemyId +
+                    (event.elite ? " (elite)" : "") +
+                    (event.attack ? ` (${event.attack})` : "");
                 byEnemy.set(key, (byEnemy.get(key) ?? 0) + event.amount);
             }
         }
