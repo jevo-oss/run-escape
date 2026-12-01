@@ -1721,6 +1721,10 @@ export type BossPhasesDef = {
             message?: string;
             // every on hard mode
             hardEvery?: number;
+            // The lowest of the floor goes first: a tile's taken as if it were this many tiles
+            // further out for each tile it stands lower than what's left does on the whole, nearer
+            // for each it's higher (FloorDef levels; the Archive's south slabs before its north)
+            byHeight?: number;
         };
         // Up in the air through this phase (BossState.lift): drawn height tiles higher, and taking
         // share of every hit. An anchor (FightAbilityDef.anchor) thrown within reach tiles of the
@@ -3948,7 +3952,39 @@ export type FloorDef = {
     // each every-by-every cell of the floor, picked and placed in it by the floor's seed, depth
     // tiles down (between the two), turned any way, tinted (Ocellus's lower Archive: its roots
     // and fallen shelves). Only near a hole, as under is.
-    below?: { locs: number[]; every: number; depth: [number, number]; tint: number };
+    // round: drawn too in the void within this many tiles of the floor's edge, whole or not, so
+    // what's far below shows past the floor from the start
+    below?: {
+        locs: number[];
+        every: number;
+        depth: [number, number];
+        tint: number;
+        round?: number;
+    };
+    // What floats in the void round the floor (client/FloorView.ts), drawn all the time: one of
+    // locs in each every-by-every cell of the box that's void within reach tiles of the floor,
+    // depth tiles down, scaled, turned and bobbing slowly, all by the floor's seed (the Archive's
+    // rubble)
+    drift?: {
+        locs: number[];
+        every: number;
+        reach: number;
+        depth: [number, number];
+        scale: [number, number];
+        tint?: number;
+    };
+    // Each tile's height and ramp drawn by hand, as ascii is (a row a string, the north row first):
+    // a character a tile in ascii, its height in tiles in heights; in ramps, "^", ">", "v" and
+    // "<" are ramps up north, east, south and west. Laid before the tiles rules, which can say
+    // otherwise. A ramp's height is its middle's: ramps one after another the same way make one
+    // long slope (FloorTileRuleDef.ramp).
+    levels?: { ascii: string[]; heights: Record<string, number>; ramps?: string[] };
+    // Its pillars stop a boss's bullets too (BulletPatternDef: a rift's bolts), as they stop
+    // everyone's shots
+    pillarsStopBullets?: boolean;
+    // How it breaks up as it falls, the Fractured Archive's way (FloorCollapseDef,
+    // client/FloorView.ts): drawn only, the floor's rules are the same without it
+    collapse?: FloorCollapseDef;
     // The light under the floor, in its cracks as tiles tremble and far below (0xRRGGBB)
     glow?: number;
     // How a pattern shows every tile it'll hit from the moment it starts, unless it says
@@ -3970,6 +4006,30 @@ export type FloorDef = {
     triggers?: Record<string, FloorTriggerDef>;
     // The floor's phases by name (FloorActionDef "phase"): another script, and skins swapped
     phases?: Record<string, FloorPhaseDef>;
+};
+
+// A floor that breaks up in blocks as it falls (FloorDef.collapse), as the Fractured Archive's
+// does, drawn by client/FloorView.ts from the floor's own falls (the sim never reads it). Blocks
+// are size by size tiles, laid from origin (world tiles, a block's south-west corner) both ways.
+// At least least of a block's tiles going together (in the same half second) go as a block:
+// - through their warning, a crack (one of cracks, locs) opens across the block's middle;
+// - one of bursts (spot animations, played once) grows over it, timed to be full as the tiles go
+//   (bigBursts instead when big or more tiles go in that tick, far and wide);
+// - as they go, rubble (a spot animation) kicks up at its middle and debris falls with it.
+// Scaled to what's going (a full block at 1). Only the most blocks nearest the player are
+// drawn so, each within near tiles; the rest fall tile by tile, as any floor's do.
+export type FloorCollapseDef = {
+    size: number;
+    origin: { x: number; y: number };
+    least: number;
+    cracks?: number[];
+    bursts: number[];
+    bigBursts?: number[];
+    big?: number;
+    rubble?: number;
+    debris?: number[];
+    near: number;
+    most: number;
 };
 
 export type FloorBeatDef = {

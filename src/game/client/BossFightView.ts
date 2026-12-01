@@ -263,8 +263,10 @@ export class BossFightView {
         }
     }
 
+    // On a floor's raised tiles and ramps too (FloorTileRuleDef.height, FloorDef.levels)
     private ground(sim: Sim, x: number, y: number): number {
-        return sim.grid.getHeight(x, y) / 128;
+        const lift = sim.floor?.hasLevels ? sim.floor.liftAt(x, y) : 0;
+        return sim.grid.getHeight(x, y) / 128 - lift;
     }
 
     // ---- In the 3D view ----
@@ -512,9 +514,11 @@ export class BossFightView {
             const sideY = dirX * (def.width / 2);
             const notch = sim.handNotch(hand);
             const half = def.notch.width / 2;
+            // Stopped by the first pillar in its way (Sim.handReach)
+            const reach = sim.handReach(hand, angle);
             const pieces: [number, number][] = [
-                [def.from, Math.max(def.from, notch - half)],
-                [Math.min(def.reach, notch + half), def.reach],
+                [def.from, Math.min(reach, Math.max(def.from, notch - half))],
+                [Math.min(reach, notch + half), reach],
             ];
             for (const [from, to] of pieces) {
                 if (to - from < 0.05) {

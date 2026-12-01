@@ -432,6 +432,10 @@ export function getSpotAnimIds(): number[] {
         add(map.floor?.slam.spotAnim, map.floor?.drop.spotAnim);
         const effects = map.floor?.effects;
         add(effects?.dust, effects?.fallDust, effects?.rock);
+        // and how it breaks up (FloorDef.collapse)
+        const collapse = map.floor?.collapse;
+        add(...(collapse?.bursts ?? []), ...(collapse?.bigBursts ?? []), collapse?.rubble);
+        add(...(collapse?.debris ?? []));
         // and each skin's own (FloorSkinDef.material)
         for (const skin of map.floor?.skins ?? []) {
             const { rise, fall, crack } = skin.material ?? {};
@@ -737,6 +741,11 @@ export function getPolymorphEscapeeKey(powerUpId: string, look: PolymorphKind): 
 // A piece of what's under a floor (FloorDef.under)
 export function getFloorPieceKey(locId: number): string {
     return "floorpiece:" + locId;
+}
+
+// A collapsing floor's crack, animated (FloorDef.collapse)
+export function getFloorCrackKey(locId: number): string {
+    return "floorcrack:" + locId;
 }
 
 // A floor's tile skin (FloorDef.skins): what it's baked from is all there is to it
@@ -1170,8 +1179,13 @@ export class GameAssets {
             for (const locId of [
                 ...Object.values(map.floor?.under ?? {}),
                 ...(map.floor?.below?.locs ?? []),
+                ...(map.floor?.drift?.locs ?? []),
             ]) {
                 requests.push({ kind: "loc", key: getFloorPieceKey(locId), locId });
+            }
+            // A collapsing floor's cracks, played as they open (FloorDef.collapse)
+            for (const locId of map.floor?.collapse?.cracks ?? []) {
+                requests.push({ kind: "loc", key: getFloorCrackKey(locId), locId, animated: true });
             }
             for (const skin of map.floor?.skins ?? []) {
                 requests.push(getFloorSkinRequest(skin), getFloorSkinRequest(skin, true));

@@ -14425,7 +14425,9 @@ export class Sim {
                 px > arena.maxX ||
                 py > arena.maxY ||
                 i < 0 ||
-                (floor && !floor.layout.mask[i])
+                (floor && !floor.layout.mask[i]) ||
+                // A pillar stops it: behind one is safe
+                (floor?.hasPillars && floor.isPillarTile(Math.floor(px), Math.floor(py)))
             ) {
                 break;
             }
@@ -16040,6 +16042,16 @@ export class Sim {
             target.radius = player.radius;
             target.spare = this.tick < this.bulletGraceEnd || this.reviving;
         });
+        // A floor's pillars stop them, where it says so (FloorDef.pillarsStopBullets)
+        const floor = this.floor;
+        if (floor?.def.pillarsStopBullets && floor.hasPillars) {
+            for (let i = bullets.count - 1; i >= 0; i--) {
+                const slot = bullets.order[i];
+                if (floor.isPillarTile(Math.floor(bullets.x[slot]), Math.floor(bullets.y[slot]))) {
+                    bullets.remove(i);
+                }
+            }
+        }
         bullets.step(targets);
         this.boltsOnBosses();
         if (this.portals.length > 0) {
@@ -19621,6 +19633,24 @@ export class Sim {
         return middle + ((notch.far - notch.near) / 2) * fm.sin((t / notch.period) * Math.PI * 2);
     }
 
+    // How far out a hand reaches pointing at angle: its reach, or to the first of the floor's
+    // pillars along its line, which stops it (what's behind a pillar is in its shadow)
+    handReach(hand: BossHand, angle: number): number {
+        const def = hand.attack.hand!;
+        const floor = this.floor;
+        if (!floor?.hasPillars) {
+            return def.reach;
+        }
+        const dirX = fm.cos(angle);
+        const dirY = fm.sin(angle);
+        for (let d = def.from; d <= def.reach; d += SPOKE_STEP) {
+            if (floor.isPillarTile(Math.floor(hand.x + dirX * d), Math.floor(hand.y + dirY * d))) {
+                return d;
+            }
+        }
+        return def.reach;
+    }
+
     // Whether a circle radius round x, y is across a hand at tick: on its line, and not wholly in
     // its notch
     onHand(hand: BossHand, x: number, y: number, radius: number, tick = this.tick): boolean {
@@ -19633,7 +19663,7 @@ export class Sim {
         if (
             side > def.width / 2 + radius ||
             along < def.from - radius ||
-            along > def.reach + radius
+            along > this.handReach(hand, angle) + radius
         ) {
             return false;
         }
@@ -20436,14 +20466,30 @@ export class Sim {
     // the next, and the last of them all that's left within the one before
     private ringTiles(rings: NonNullable<BossPhasesDef["phases"][number]["rings"]>, k: number) {
         const floor = this.floor!;
-        const outer = rings.radii[k - 1];
+        // The first ring's all that's left past the next (it's the disc's edge)
+        const outer = k === 1 ? Infinity : rings.radii[k - 1];
         const inner = k >= rings.radii.length - 1 ? -1 : rings.radii[k];
         const tiles: number[] = [];
+        // The lowest goes first (byHeight): taken as if further out by how much lower it is than
+        // what's left is on the whole, nearer by how much higher
+        let mean = 0;
+        if (rings.byHeight) {
+            let count = 0;
+            for (let i = 0; i < floor.layout.mask.length; i++) {
+                if (floor.isStanding(i)) {
+                    mean += floor.layout.height[i];
+                    count++;
+                }
+            }
+            mean /= Math.max(1, count);
+        }
         for (let i = 0; i < floor.layout.mask.length; i++) {
             if (!floor.isStanding(i)) {
                 continue;
             }
-            const away = this.tileAway(i);
+            const away =
+                this.tileAway(i) +
+                (rings.byHeight ? rings.byHeight * (mean - floor.layout.height[i]) : 0);
             if (away <= outer && away > inner) {
                 tiles.push(i);
             }

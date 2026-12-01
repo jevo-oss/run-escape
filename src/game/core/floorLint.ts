@@ -34,6 +34,8 @@ const SKIN_TRIANGLES: Record<string, [whole: number, top: number]> = {
     "loc:45582": [338, 338],
     // The Fractured Archive's (FLOOR_SKINS.archiveTile and on): its tops estimated, not counted
     "loc:63207": [16, 12],
+    "loc:63224": [22, 14],
+    "loc:63200": [752, 752],
     "loc:63214": [34, 30],
     "loc:62686": [107, 60],
     "loc:62955": [238, 238],
@@ -210,11 +212,18 @@ export function lintFloor(def: FloorDef, start: { x: number; y: number }): Floor
         // A tile that never moves stays as it is at rest
         const moves = MOVING.has(layout.type[i]);
         busy += ((moves || !inner) && !lidded ? whole : top) + underWhole;
-        // A raised tile's sides
-        if (layout.height[i] > 0.01) {
-            const steps = Math.ceil(layout.height[i] / 0.13);
-            rest += steps * whole * 0.5;
-            busy += steps * whole * 0.5;
+        // A raised tile's sides, down to the lowest beside it the camera sees (FloorView's
+        // plinth: south, east and west, off the floor as the floor's level)
+        let lowest = layout.height[i];
+        for (const k of [i - 1, i + 1, i - sizeX]) {
+            const x = i % sizeX;
+            const off = k < 0 || (k === i - 1 && x === 0) || (k === i + 1 && x === sizeX - 1);
+            lowest = Math.min(lowest, off || !layout.mask[k] ? 0 : layout.height[k]);
+        }
+        if (layout.ramp[i] === RAMP_NONE && layout.height[i] - lowest > 0.01) {
+            const steps = Math.ceil((layout.height[i] - lowest) / 0.13);
+            rest += steps * whole;
+            busy += steps * whole;
         }
     }
     const estimate = (tiles: number, extra: number) =>

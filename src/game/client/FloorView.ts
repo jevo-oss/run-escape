@@ -5,7 +5,13 @@ import {
     ActorRenderer,
     NO_TINT,
 } from "../../mapviewer/webgl/actor/ActorRenderer";
-import type { FloorCue, FloorDef, FloorMaterialFxDef, FloorSkinDef } from "../content/types";
+import type {
+    FloorCollapseDef,
+    FloorCue,
+    FloorDef,
+    FloorMaterialFxDef,
+    FloorSkinDef,
+} from "../content/types";
 import {
     ArenaFloor,
     FLOOR_EAST,
@@ -19,6 +25,7 @@ import { RAMP_NONE, TYPE_FRAGILE, TYPE_PILLAR } from "../core/floorLayout";
 import {
     DEFAULT_FLOOR_SKIN,
     GameAssets,
+    getFloorCrackKey,
     getFloorLidKey,
     getFloorPieceKey,
     getFloorSkinKey,
@@ -235,6 +242,16 @@ const SKY_DEPTH = 7;
 const SKY_TINT = 0x5a3810;
 const SKY_LIGHT = 0.3;
 
+// A collapsing floor's blocks (FloorDef.collapse): tiles going within this many ticks of each
+// other go together; the rubble and debris play this long after; a crack laid this far over the
+// tiles' tops
+const COLLAPSE_BUCKET = 25;
+const COLLAPSE_AFTER = 120;
+const COLLAPSE_LIFT = 0.02;
+// What floats in the void (FloorDef.drift): how far it bobs, in tiles, and how slowly
+const DRIFT_BOB = 0.18;
+const DRIFT_RATE = 0.12;
+
 const STILL = { lift: 0, turn: 0 };
 const NO_CUE: NonNullable<FloorSkinDef["cue"]> = {};
 
@@ -337,6 +354,19 @@ export class FloorView {
     private tileCue: NonNullable<FloorSkinDef["cue"]> = {};
     private goneMask?: Uint8Array;
     private nearMask?: Uint8Array;
+    // The void within FloorDef.below's round of the floor, and what floats in it (drift), worked
+    // out once a floor
+    private roundFor?: FloorDef;
+    private roundMask?: Uint8Array;
+    private drifts: {
+        locId: number;
+        x: number;
+        y: number;
+        depth: number;
+        scale: number;
+        yaw: number;
+        phase: number;
+    }[] = [];
 
     constructor(private readonly assets: GameAssets) {}
 
@@ -731,6 +761,280 @@ export class FloorView {
             }
         }
         this.drawUnder(actors, sim, floor, slab, rising, tick);
+        if (def.collapse) {
+            this.drawCollapse(actors, sim, floor, def.collapse, now);
+        }
+        if (def.drift) {
+            this.drawDrift(actors, sim, floor, def.drift, seconds);
+        }
+    }
+
+    // A collapsing floor's blocks going (FloorCollapseDef): each block's tiles going together, by
+    // when, the nearest the player first; its crack through the warning, its burst growing to
+    // full as it goes, then the rubble kicking up and the debris falling with it
+    private drawCollapse(
+        actors: ActorRenderer,
+        sim: Sim,
+        floor: ArenaFloor,
+        def: FloorCollapseDef,
+        now: number,
+    ): void {
+        const { sizeX, layout } = floor;
+        const size = def.size;
+        const ox = def.origin.x - floor.x0;
+        const oy = def.origin.y - floor.y0;
+        const groups = new Map<
+            number,
+            {
+                n: number;
+                x: number;
+                y: number;
+                lift: number;
+                warn: number;
+                drop: number;
+                block: number;
+            }
+        >();
+        // How many go in each bucket of time, for the big bursts
+        const going = new Map<number, number>();
+        const tick = Math.floor(now);
+        for (let i = 0; i < layout.mask.length; i++) {
+            const warn = floor.dropWarnAt[i];
+            if (warn === -1 || !layout.mask[i] || layout.type[i] === TYPE_PILLAR || tick < warn) {
+                continue;
+            }
+            const drop = floor.dropAt[i];
+            if (tick > drop + COLLAPSE_AFTER) {
+                continue;
+            }
+            const col = i % sizeX;
+            const row = Math.floor(i / sizeX);
+            const bx = Math.floor((col - ox) / size);
+            const by = Math.floor((row - oy) / size);
+            const bucket = Math.floor(drop / COLLAPSE_BUCKET);
+            const block = (bx + 64) * 256 + (by + 64);
+            const key = block * 65536 + (bucket & 0xffff);
+            let group = groups.get(key);
+            if (!group) {
+                group = { n: 0, x: 0, y: 0, lift: 0, warn, drop, block };
+                groups.set(key, group);
+            }
+            group.n++;
+            group.x += floor.x0 + col + 0.5;
+            group.y += floor.y0 + row + 0.5;
+            group.lift += layout.height[i];
+            group.warn = Math.min(group.warn, warn);
+            group.drop = Math.min(group.drop, drop);
+            going.set(bucket, (going.get(bucket) ?? 0) + 1);
+        }
+        if (groups.size === 0) {
+            return;
+        }
+        const player = sim.player;
+        const near = def.near * def.near;
+        const list = [...groups.values()]
+            .filter((g) => g.n >= def.least)
+            .map((g) => {
+                g.x /= g.n;
+                g.y /= g.n;
+                g.lift /= g.n;
+                return g;
+            })
+            .filter((g) => (g.x - player.x) ** 2 + (g.y - player.y) ** 2 <= near)
+            .sort(
+                (a, b) =>
+                    (a.x - player.x) ** 2 +
+                    (a.y - player.y) ** 2 -
+                    ((b.x - player.x) ** 2 + (b.y - player.y) ** 2),
+            )
+            .slice(0, def.most);
+        const options = this.options;
+        // The rubble and the debris, heavier, for the nearest block going alone
+        let rubbled = false;
+        for (const group of list) {
+            const scale = Math.max(0.5, Math.min(1, Math.sqrt(group.n / (size * size))));
+            const ground = sim.grid.getHeight(group.x, group.y) / 128 - group.lift;
+            const pick = Math.imul(group.block + 1, 0x9e3779b1) >>> 0;
+            if (now < group.drop) {
+                // Its crack, opening through the warning
+                const cracks = def.cracks ?? [];
+                const crack =
+                    cracks.length > 0
+                        ? this.assets.get(getFloorCrackKey(cracks[pick % cracks.length]))
+                        : undefined;
+                if (crack) {
+                    this.reset();
+                    options.scale = scale * 1.6;
+                    const anim = crack.anims[0];
+                    actors.draw(
+                        crack,
+                        anim,
+                        anim ? anim.getFrame(tick - group.warn, false) : 0,
+                        group.x,
+                        ground - COLLAPSE_LIFT,
+                        group.y,
+                        (pick >>> 8) & 2047,
+                        options,
+                    );
+                }
+                // Its burst, full as it goes
+                const many =
+                    (going.get(Math.floor(group.drop / COLLAPSE_BUCKET)) ?? 0) >=
+                    (def.big ?? Infinity);
+                const bursts = many && def.bigBursts?.length ? def.bigBursts : def.bursts;
+                const burst = this.assets.get("spot:" + bursts[(pick >>> 4) % bursts.length]);
+                const anim = burst?.anims[0];
+                if (burst && anim) {
+                    const from = Math.max(group.warn, group.drop - anim.totalTicks);
+                    if (now >= from) {
+                        this.reset();
+                        options.scale = scale;
+                        actors.draw(
+                            burst,
+                            anim,
+                            anim.getFrame(tick - from, false),
+                            group.x,
+                            ground - COLLAPSE_LIFT,
+                            group.y,
+                            (pick >>> 12) & 2047,
+                            options,
+                        );
+                    }
+                }
+                continue;
+            }
+            if (rubbled) {
+                continue;
+            }
+            rubbled = true;
+            // Gone: the rubble kicking up where it was, and debris falling with it
+            const since = tick - group.drop;
+            for (const spotAnim of [
+                def.rubble,
+                ...(def.debris ?? []).slice(
+                    pick % Math.max(1, def.debris?.length ?? 1),
+                    (pick % Math.max(1, def.debris?.length ?? 1)) + 1,
+                ),
+            ]) {
+                const model =
+                    spotAnim !== undefined ? this.assets.get("spot:" + spotAnim) : undefined;
+                const anim = model?.anims[0];
+                if (!model || !anim || since >= anim.totalTicks) {
+                    continue;
+                }
+                this.reset();
+                options.scale = scale;
+                actors.draw(
+                    model,
+                    anim,
+                    anim.getFrame(since, false),
+                    group.x,
+                    ground,
+                    group.y,
+                    (pick >>> 3) & 2047,
+                    options,
+                );
+            }
+        }
+        this.reset();
+    }
+
+    // What floats in the void round the floor (FloorDef.drift), each piece bobbing on its own beat
+    private drawDrift(
+        actors: ActorRenderer,
+        sim: Sim,
+        floor: ArenaFloor,
+        drift: NonNullable<FloorDef["drift"]>,
+        seconds: number,
+    ): void {
+        this.layVoid(floor);
+        const options = this.options;
+        this.reset();
+        if (drift.tint !== undefined) {
+            options.tint = drift.tint;
+        }
+        const ground = sim.grid.getHeight(floor.x0 + 0.5, floor.y0 + 0.5) / 128;
+        for (const piece of this.drifts) {
+            const model = this.assets.get(getFloorPieceKey(piece.locId));
+            if (!model) {
+                continue;
+            }
+            options.scale = piece.scale;
+            const bob = DRIFT_BOB * Math.sin((seconds * DRIFT_RATE + piece.phase) * Math.PI * 2);
+            actors.draw(
+                model,
+                model.anims[0],
+                0,
+                piece.x,
+                ground + piece.depth + bob,
+                piece.y,
+                piece.yaw + (Math.floor(seconds * 6 + piece.phase * 2048) % 2048),
+                options,
+            );
+        }
+        this.reset();
+    }
+
+    // The void round a floor (FloorDef.below's round) and what floats in it (drift), once a floor
+    private layVoid(floor: ArenaFloor): void {
+        const def = floor.def;
+        if (this.roundFor === def) {
+            return;
+        }
+        this.roundFor = def;
+        const { sizeX, sizeY, layout } = floor;
+        const reach = Math.max(def.below?.round ?? 0, def.drift?.reach ?? 0);
+        // How far each tile of the box is from the floor (Chebyshev), up to reach
+        const away = new Uint8Array(sizeX * sizeY).fill(255);
+        for (let i = 0; i < away.length; i++) {
+            if (!layout.mask[i]) {
+                continue;
+            }
+            const col = i % sizeX;
+            const row = Math.floor(i / sizeX);
+            for (let y = Math.max(0, row - reach); y <= Math.min(sizeY - 1, row + reach); y++) {
+                for (let x = Math.max(0, col - reach); x <= Math.min(sizeX - 1, col + reach); x++) {
+                    const d = Math.max(Math.abs(x - col), Math.abs(y - row));
+                    away[x + y * sizeX] = Math.min(away[x + y * sizeX], d);
+                }
+            }
+        }
+        const round = def.below?.round ?? 0;
+        this.roundMask = new Uint8Array(sizeX * sizeY);
+        for (let i = 0; i < away.length; i++) {
+            this.roundMask[i] = !layout.mask[i] && away[i] <= round ? 1 : 0;
+        }
+        this.drifts = [];
+        const drift = def.drift;
+        if (!drift) {
+            return;
+        }
+        const seed = (def.seed ?? 0) ^ 0x5bd1e995;
+        for (let cy = 0; cy < sizeY; cy += drift.every) {
+            for (let cx = 0; cx < sizeX; cx += drift.every) {
+                let h = Math.imul((cx * 73856093) ^ (cy * 19349663) ^ seed, 2654435761) >>> 0;
+                const next = () => {
+                    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+                    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+                    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+                };
+                const col = Math.min(sizeX - 1, cx + Math.floor(next() * drift.every));
+                const row = Math.min(sizeY - 1, cy + Math.floor(next() * drift.every));
+                const i = col + row * sizeX;
+                if (layout.mask[i] || away[i] > drift.reach || away[i] < 1) {
+                    continue;
+                }
+                this.drifts.push({
+                    locId: drift.locs[Math.floor(next() * drift.locs.length)],
+                    x: floor.x0 + col + next(),
+                    y: floor.y0 + row + next(),
+                    depth: drift.depth[0] + next() * (drift.depth[1] - drift.depth[0]),
+                    scale: drift.scale[0] + next() * (drift.scale[1] - drift.scale[0]),
+                    yaw: Math.floor(next() * 2048),
+                    phase: next(),
+                });
+            }
+        }
     }
 
     // A material's effect (FloorMaterialDef), if it has one that's loaded
@@ -836,6 +1140,10 @@ export class FloorView {
         const row = Math.floor(i / floor.sizeX);
         let lowest = lift;
         for (const [dx, dy] of NEIGHBOURS) {
+            // The camera looks north: a tile's north side never shows
+            if (dy > 0) {
+                continue;
+            }
             const j = floor.index(floor.x0 + col + dx, floor.y0 + row + dy);
             lowest = Math.min(lowest, j >= 0 && layout.mask[j] ? layout.height[j] : 0);
         }
@@ -968,11 +1276,11 @@ export class FloorView {
         const under = floor.def.under;
         const { sizeX, sizeY } = floor;
         const near = this.near(floor, tick);
+        if (floor.def.below && (near || floor.def.below.round)) {
+            this.drawBelow(actors, sim, floor, floor.def.below, near);
+        }
         if (!near) {
             return;
-        }
-        if (floor.def.below) {
-            this.drawBelow(actors, sim, floor, floor.def.below, near);
         }
         const pillar = under && this.assets.get(getFloorPieceKey(under.pillar));
         const beam = under && this.assets.get(getFloorPieceKey(under.beam));
@@ -1084,9 +1392,11 @@ export class FloorView {
         sim: Sim,
         floor: ArenaFloor,
         below: NonNullable<FloorDef["below"]>,
-        near: Uint8Array,
+        near: Uint8Array | undefined,
     ): void {
         const { sizeX, sizeY } = floor;
+        this.layVoid(floor);
+        const round = below.round ? this.roundMask : undefined;
         const options = this.options;
         this.reset();
         options.tint = below.tint;
@@ -1105,7 +1415,7 @@ export class FloorView {
                 const locId = below.locs[Math.floor(next() * below.locs.length)];
                 const depth = below.depth[0] + next() * (below.depth[1] - below.depth[0]);
                 const yaw = Math.floor(next() * 2048);
-                if (!near[col + row * sizeX]) {
+                if (!near?.[col + row * sizeX] && !round?.[col + row * sizeX]) {
                     continue;
                 }
                 const model = this.assets.get(getFloorPieceKey(locId));

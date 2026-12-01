@@ -126,6 +126,9 @@ export class ArenaFloor {
     readonly hasEffects: boolean;
     // Whether any tile's raised, sunken or a ramp
     readonly hasLevels: boolean;
+    // 1 where a ledge runs along a tile's east side, or its north (between it and the one beside)
+    private readonly ledgeEast: Uint8Array;
+    private readonly ledgeNorth: Uint8Array;
 
     constructor(
         readonly def: FloorDef,
@@ -200,6 +203,8 @@ export class ArenaFloor {
             }
         }
         // Raised and sunken tiles have ledges round them, but where a ramp comes up
+        this.ledgeEast = new Uint8Array(count);
+        this.ledgeNorth = new Uint8Array(count);
         for (let i = 0; i < count; i++) {
             const x = i % this.sizeX;
             const y = Math.floor(i / this.sizeX);
@@ -215,6 +220,7 @@ export class ArenaFloor {
                 const b = this.edgeHeight(j, (dir + 2) & 3);
                 if (Math.abs(a - b) > LEVEL) {
                     grid.addLedge(this.x0 + x, this.y0 + y, dir === FLOOR_EAST ? "east" : "north");
+                    (dir === FLOOR_EAST ? this.ledgeEast : this.ledgeNorth)[i] = 1;
                 }
             }
         }
@@ -245,7 +251,9 @@ export class ArenaFloor {
         return dir === ramp ? ahead : dir === ((ramp + 2) & 3) ? behind : (ahead + behind) / 2;
     }
 
-    // The height of the tile beside one, that way (its own if there's no floor there, or a ramp)
+    // The height of the tile beside one, that way, where they meet: its own if there's no floor
+    // there; a ramp the same way's halfway between their middles (one long slope); another ramp,
+    // its own
     private neighbourHeight(i: number, dir: number): number {
         const x =
             this.x0 + (i % this.sizeX) + (dir === FLOOR_EAST ? 1 : dir === FLOOR_WEST ? -1 : 0);
@@ -254,9 +262,34 @@ export class ArenaFloor {
             Math.floor(i / this.sizeX) +
             (dir === FLOOR_NORTH ? 1 : dir === FLOOR_SOUTH ? -1 : 0);
         const j = this.index(x, y);
-        return j >= 0 && this.layout.mask[j] && this.layout.ramp[j] === RAMP_NONE
-            ? this.layout.height[j]
-            : this.layout.height[i];
+        const { layout } = this;
+        if (j < 0 || !layout.mask[j]) {
+            return layout.height[i];
+        }
+        if (layout.ramp[j] === RAMP_NONE) {
+            return layout.height[j];
+        }
+        return layout.ramp[j] === layout.ramp[i]
+            ? (layout.height[i] + layout.height[j]) / 2
+            : layout.height[i];
+    }
+
+    // Whether a ledge stands between two tiles side by side (floor indices): only a ramp goes up
+    // or down it
+    ledgeBetween(i: number, j: number): boolean {
+        if (!this.hasLevels) {
+            return false;
+        }
+        const d = j - i;
+        return d === 1
+            ? this.ledgeEast[i] === 1
+            : d === -1
+              ? this.ledgeEast[j] === 1
+              : d === this.sizeX
+                ? this.ledgeNorth[i] === 1
+                : d === -this.sizeX
+                  ? this.ledgeNorth[j] === 1
+                  : false;
     }
 
     // How high the floor stands at a point (world tiles), in tiles: a platform's height, a
@@ -511,7 +544,8 @@ export class ArenaFloor {
                     layout.mask[k] &&
                     layout.anchor[k] !== layout.anchor[i] &&
                     layout.type[k] !== TYPE_PILLAR &&
-                    this.dropWarnAt[k] === NONE
+                    this.dropWarnAt[k] === NONE &&
+                    !this.ledgeBetween(j, k)
                 ) {
                     return true;
                 }
@@ -1070,7 +1104,14 @@ export class ArenaFloor {
                     [x, y - 1],
                 ]) {
                     const n = nx + ny * sizeX;
-                    if (nx >= 0 && ny >= 0 && nx < sizeX && ny < sizeY && open[n] === 1) {
+                    if (
+                        nx >= 0 &&
+                        ny >= 0 &&
+                        nx < sizeX &&
+                        ny < sizeY &&
+                        open[n] === 1 &&
+                        !this.ledgeBetween(i, n)
+                    ) {
                         open[n] = 2;
                         queue.push(n);
                     }
@@ -1231,7 +1272,14 @@ export class ArenaFloor {
                 [x, y - 1],
             ]) {
                 const n = nx + ny * this.sizeX;
-                if (nx >= 0 && ny >= 0 && nx < this.sizeX && ny < this.sizeY && open[n] === 1) {
+                if (
+                    nx >= 0 &&
+                    ny >= 0 &&
+                    nx < this.sizeX &&
+                    ny < this.sizeY &&
+                    open[n] === 1 &&
+                    !this.ledgeBetween(i, n)
+                ) {
                     open[n] = 2;
                     queue.push(n);
                 }
