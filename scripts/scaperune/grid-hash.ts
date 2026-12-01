@@ -37,7 +37,7 @@ const SHIPPED_HASHES: Record<string, string> = {
     beneath_cursed_sands: "5c8af37f8d7dd69e1ba682d4b3910d780a2f5a5be76e62e556eba8cd3700d722",
     battle_for_varrock: "437af27aa0cd7ad401d4f91f7aea4e726064c7fa436bccc50c2b49357b165d66",
     // Ocellus's Archive's Heart: the platform, islands and bridge over its pit, and their scenery
-    ocellus: "6a0228ca8b6b2f9a2f6ce90bc7726acef4b4df4743eadb304a2874322ca84860",
+    ocellus: "6454ec456d0ab2f6aedef19f7e71424f1ef4be8b3756035d42eb7f7a37fd0efd",
 };
 
 const check = !!process.env.CHECK;

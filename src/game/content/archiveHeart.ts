@@ -11,6 +11,7 @@ import {
     ANCHOR_SEQ,
     ARTEFACT_ICONS,
     ARTEFACT_LOCS,
+    COLLAPSE_IDS,
     OCELLUS_ID,
     OCELLUS_NPCS,
     OCELLUS_SEQS,
@@ -191,7 +192,10 @@ const ROSE_COLOURS = [51484, 51488, 51493, 51497];
 const DARK_COLOURS = [16532, 16536, 16540, 16545];
 const recolour = (to: number[]): [number, number][] => TILE_COLOURS.map((c, i) => [c, to[i]]);
 
-const SKIN = { tile: 0, dark: 1, rose: 2, heart: 3, stone: 4, bridge: 5 };
+// The ruins' pillar (TFA_PILLAR01)
+const RUIN_PILLAR = 63200;
+
+const SKIN = { tile: 0, dark: 1, rose: 2, heart: 3, stone: 4, bridge: 5, plain: 6, ruin: 7 };
 const SKINS: FloorSkinDef[] = [
     FLOOR_SKINS.archiveTile,
     { ...FLOOR_SKINS.archiveTile, recolor: recolour(DARK_COLOURS) },
@@ -204,6 +208,12 @@ const SKINS: FloorSkinDef[] = [
     { ...FLOOR_SKINS.archiveRock, under: SKIN.tile },
     // The lighter inset (TFA_FLOORKIT_GUTHIXIAN01_TILE02): the bridge
     FLOOR_SKINS.archiveInsetTile,
+    // The Archive's plainer tile (63224, 22 triangles), here and there among the others, as the
+    // real floor has both
+    { loc: COLLAPSE_IDS.tiles[1] },
+    // A ruin: the Archive's pillar (TFA_PILLAR, 63200, 752 triangles), four tiles up and six down
+    // into the void, on a tile of its own
+    { loc: RUIN_PILLAR, under: SKIN.dark },
 ];
 
 const chars = (...list: string[]) => ({ kind: "chars" as const, chars: list.join("") });
@@ -213,6 +223,7 @@ const chars = (...list: string[]) => ({ kind: "chars" as const, chars: list.join
 const TILES: FloorTileRuleDef[] = [
     { skin: SKIN.tile, turn: "random" },
     { share: 0.3, skin: SKIN.dark },
+    { share: 0.15, skin: SKIN.plain },
     // The rose's spokes: the seams and the diagonals
     {
         where: chars(
@@ -254,6 +265,10 @@ const TILES: FloorTileRuleDef[] = [
         { where: chars(ARCHIVE_CHARS.island[c], ARCHIVE_CHARS.scenery[c]), group: "islands" },
         // The shelves and brazier stand here: nobody walks through, and shots stop
         { where: chars(ARCHIVE_CHARS.scenery[c]), type: "pillar" },
+        // and a ruin, a pillar on the quadrant's diagonal: it stops shots, his water and his
+        // rifts' bolts, the Rending Charge's spoke and the Blade's hand (whoever's behind it is
+        // in its shadow), and it stands when the floor round it goes
+        { where: chars(ARCHIVE_CHARS.ruin[c]), skin: SKIN.ruin, type: "pillar", turn: 0 },
     ]),
     // The way in, which falls behind you as his intro ends, for good
     { where: chars(ARCHIVE_CHARS.bridge), skin: SKIN.bridge, group: "bridge", rebuild: 0 },
@@ -278,6 +293,9 @@ export const ARCHIVE_HEART_FLOOR: FloorDef = (() => {
     return {
         ...wardens,
         ascii: ARCHIVE_HEART.ascii,
+        // Its slabs' heights and the ramps between (scaperune/maps/archiveHeart.ts)
+        levels: ARCHIVE_HEART.levels,
+        pillarsStopBullets: true,
         skins: SKINS,
         tiles: TILES,
         seed: 6120,
@@ -292,11 +310,41 @@ export const ARCHIVE_HEART_FLOOR: FloorDef = (() => {
             every: 5,
             depth: [3, 6],
             tint: 0x7a5aa8,
+            // seen past the rim from the start, not only through holes
+            round: 4,
+        },
+        // Rubble adrift in the void round it: the gap's rocks (62686 to 62690, 107 to 129
+        // triangles), 2.5 to 8 tiles down, dim
+        drift: {
+            locs: COLLAPSE_IDS.jumpPlatforms,
+            every: 4,
+            reach: 6,
+            depth: [2.5, 8],
+            scale: [0.7, 1.6],
+            tint: 0x6e6690,
         },
         // A tile his earth cracks shakes 3 s before it goes (a cracked one, half that), and falls
         // back into place 10 s after
         drop: { ...wardens.drop, warn: EARTH_FALL },
         rebuild: { after: 10 },
+        // It breaks up as the real Archive's does (docs/design/ocellus.md, 5; the pieces looked
+        // at in the game: plans' collapse-findings.md): blocks of 5 by 5 from the Heart's corner,
+        // each crack across it as it shakes, the void's purple cracks bursting over it (TFA_OCELLUS_
+        // ARENA_COLLAPSE, its longer rays when much goes at once), the rubble kicking up and the
+        // debris falling as it goes
+        collapse: {
+            size: 5,
+            origin: world({ x: ARCHIVE_HEART.heart.x0, y: ARCHIVE_HEART.heart.y0 }),
+            least: 6,
+            cracks: COLLAPSE_IDS.cracks,
+            bursts: [COLLAPSE_IDS.chunks[0]],
+            bigBursts: [COLLAPSE_IDS.chunks[1], COLLAPSE_IDS.chunks[2]],
+            big: 60,
+            rubble: COLLAPSE_IDS.chunkHeavy,
+            debris: [COLLAPSE_IDS.debris[1]],
+            near: 12,
+            most: 4,
+        },
         // Nothing moves it but Ocellus
         script: [],
         loopSeconds: 60,
@@ -1174,6 +1222,9 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                             hardEvery: 10,
                             spotAnim: OCELLUS_SPOTS.debris,
                             message: "The Heart's going! Drag him down!",
+                            // The void eats the lowest of the disc first: its south half before
+                            // its north, and the Heart's dais last
+                            byHeight: 1,
                         },
                         lift: {
                             height: 2.5,

@@ -100,8 +100,31 @@ export const ARCHIVE_CHARS = {
     // An island's floor, and the tiles its scenery stands on (blocked)
     island: { ne: "i", nw: "j", se: "k", sw: "l" } as Record<ArchiveCorner, string>,
     scenery: { ne: "I", nw: "J", se: "K", sw: "L" } as Record<ArchiveCorner, string>,
+    // A quadrant's ruin: one of the Archive's pillars still standing on it (blocked)
+    ruin: { ne: "W", nw: "X", se: "Y", sw: "Z" } as Record<ArchiveCorner, string>,
     bridge: "r",
 };
+
+// The ruins: one pillar on each quadrant, this many tiles out from the middle east or west and
+// north or south (between the Rending Charge's spokes, off the diagonal the gates are on)
+const RUIN_AT = { x: 7, y: 4 };
+
+// The platform's heights, in tiles (FloorDef.levels): it rises to the north in terraces, as the
+// camera likes, the Heart a dais over it all. Its south quadrants stand low and its north ones
+// high, the seams east and west a slope between them; a terrace TERRACE tiles out north and south
+// is higher still, or lower, up a ramp at the seam's stone and one each side; the Heart's reached
+// by stairs from the north and the south. The islands are stacks at heights of their own (the
+// map's ground under them, ISLAND_RAISE). See docs/design/ocellus.md, 5.
+const LEVEL = { low: -0.5, south: 0.25, north: 1, high: 1.75, heart: 1.75 };
+const TERRACE = 10;
+// Where the terraces' ramps are, tiles out from the middle east or west (both ends in)
+const TERRACE_RAMPS: [number, number][] = [
+    [0, 1],
+    [5, 7],
+];
+const ISLAND_RAISE: Record<ArchiveCorner, number> = { ne: 2.25, nw: 1.5, se: -0.5, sw: -1 };
+// Map height units a tile
+const HEIGHT_UNITS = 16;
 
 const inRect = ({ x0, y0, x1, y1 }: Rect, x: number, y: number) =>
     x >= x0 && x <= x1 && y >= y0 && y <= y1;
@@ -156,10 +179,54 @@ function sceneryTiles(sx: number, sy: number): Tile[] {
     return tiles;
 }
 
+// A number from 0 to 1 for a tile, the same east and west of the middle
+function tileHash(dx: number, dy: number): number {
+    let h = Math.imul((Math.abs(dx) * 73856093) ^ ((dy + 64) * 19349663), 2654435761) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Whether a ramp up a terrace is at a tile, or one in front of it or behind it
+const onTerraceRamp = (dx: number, dy: number, rows: number) =>
+    Math.abs(Math.abs(dy) - TERRACE) <= rows &&
+    TERRACE_RAMPS.some(([a, b]) => Math.abs(dx) >= a && Math.abs(dx) <= b);
+
+// The platform's edge broken off here and there: a tile on its rim (or one in) gone, but never
+// a seam's, a gate mouth's or what's round it, nor a terrace's ramp or where it's walked onto
+function brokenOff(x: number, y: number): boolean {
+    const dx = x - MID;
+    const dy = y - MID;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (ax <= SEAM_HALF || ay <= SEAM_HALF || onTerraceRamp(dx, dy, 1)) {
+        return false;
+    }
+    const mouth = CORNER_CUT / 2 + 5;
+    if (Math.abs(ax - mouth) <= 1 && Math.abs(ay - mouth) <= 1) {
+        return false;
+    }
+    const half = (PLATFORM.x1 - PLATFORM.x0) / 2;
+    const edge = Math.min(half - ax, half - ay, 2 * half - CORNER_CUT - ax - ay);
+    const h = tileHash(dx, dy);
+    return (edge === 0 && h < 0.42) || (edge === 1 && h < 0.1);
+}
+
+// On the platform, its rim broken: a tile that's lost both its neighbours one way goes too
+function onPlatform(x: number, y: number): boolean {
+    if (!inPlatform(x, y) || brokenOff(x, y)) {
+        return false;
+    }
+    const kept = (tx: number, ty: number) => inPlatform(tx, ty) && !brokenOff(tx, ty);
+    const across = (kept(x - 1, y) ? 1 : 0) + (kept(x + 1, y) ? 1 : 0);
+    const along = (kept(x, y - 1) ? 1 : 0) + (kept(x, y + 1) ? 1 : 0);
+    return across + along >= 2;
+}
+
 function charAt(x: number, y: number): string {
     const dx = x - MID;
     const dy = y - MID;
-    if (inPlatform(x, y)) {
+    if (onPlatform(x, y)) {
         if (Math.abs(dx) <= HEART_HALF && Math.abs(dy) <= HEART_HALF) {
             return ARCHIVE_CHARS.heart;
         }
@@ -172,6 +239,9 @@ function charAt(x: number, y: number): string {
             }
         }
         const corner = CORNERS.find((c) => Math.sign(dx) === c.sx && Math.sign(dy) === c.sy)!;
+        if (Math.abs(dx) === RUIN_AT.x && Math.abs(dy) === RUIN_AT.y) {
+            return ARCHIVE_CHARS.ruin[corner.name];
+        }
         const spoke = Math.abs(dx) === Math.abs(dy);
         return (spoke ? ARCHIVE_CHARS.spoke : ARCHIVE_CHARS.quadrant)[corner.name];
     }
@@ -185,6 +255,98 @@ function charAt(x: number, y: number): string {
         }
     }
     return ARCHIVE_CHARS.void;
+}
+
+// A tile's height in tiles and its ramp's way up ("^" north, "v" south), on the platform and the
+// bridge (FloorDef.levels); undefined off them (the islands' heights are the map's ground)
+function levelAt(
+    x: number,
+    y: number,
+): { height: number; ramp?: "^" | "v" | ">" | "<" } | undefined {
+    const ch = charAt(x, y);
+    if (ch === ARCHIVE_CHARS.void || Object.values(ARCHIVE_CHARS.island).includes(ch)) {
+        return undefined;
+    }
+    if (Object.values(ARCHIVE_CHARS.scenery).includes(ch)) {
+        return undefined;
+    }
+    const dx = x - MID;
+    const dy = y - MID;
+    const ax = Math.abs(dx);
+    const { low, south, north, high, heart } = LEVEL;
+    if (ch === ARCHIVE_CHARS.heart) {
+        return { height: heart };
+    }
+    // The seams east and west: one slope up from the south quadrants to the north ones
+    if (Math.abs(dy) <= SEAM_HALF) {
+        return { height: south + ((north - south) * (dy + SEAM_HALF + 0.5)) / 3, ramp: "^" };
+    }
+    if (dy > 0) {
+        // The Heart's stair from the north: one step up; and a step up its side from each north
+        // quadrant's corner
+        if (dy === HEART_HALF + 1 && ax <= HEART_HALF) {
+            return { height: (north + heart) / 2, ramp: "v" };
+        }
+        if (dy === HEART_HALF && ax === HEART_HALF + 1) {
+            return { height: (north + heart) / 2, ramp: dx > 0 ? "<" : ">" };
+        }
+        if (dy > TERRACE) {
+            return { height: high };
+        }
+        if (dy === TERRACE && onTerraceRamp(dx, dy, 0)) {
+            return { height: (north + high) / 2, ramp: "^" };
+        }
+        return { height: north };
+    }
+    // The Heart's stair from the south: two steps up, as it's further
+    if ((dy === -HEART_HALF - 1 || dy === -HEART_HALF - 2) && ax <= HEART_HALF) {
+        const t = dy === -HEART_HALF - 1 ? 0.75 : 0.25;
+        return { height: south + (heart - south) * t, ramp: "^" };
+    }
+    if (dy < -TERRACE) {
+        return { height: low };
+    }
+    if (dy === -TERRACE) {
+        if (onTerraceRamp(dx, dy, 0)) {
+            return { height: (low + south) / 2, ramp: "^" };
+        }
+        // With no terrace under it, it's the slab's above
+        return { height: onPlatform(x, y - 1) ? low : south };
+    }
+    return { height: south };
+}
+
+// The levels as FloorDef.levels has them: a character a height, and the ramps, over the box
+function floorLevels(): { ascii: string[]; heights: Record<string, number>; ramps: string[] } {
+    const names = "abcdefghijklmnopqrstuvwxyz";
+    const byHeight = new Map<number, string>();
+    const ascii: string[] = [];
+    const ramps: string[] = [];
+    for (let y = BOX.y1; y >= BOX.y0; y--) {
+        let row = "";
+        let rampRow = "";
+        for (let x = BOX.x0; x <= BOX.x1; x++) {
+            const level = levelAt(x, y);
+            if (!level) {
+                row += ".";
+                rampRow += ".";
+                continue;
+            }
+            const key = Math.round(level.height * 10000) / 10000;
+            if (!byHeight.has(key)) {
+                byHeight.set(key, names[byHeight.size]);
+            }
+            row += byHeight.get(key)!;
+            rampRow += level.ramp ?? ".";
+        }
+        ascii.push(row);
+        ramps.push(rampRow);
+    }
+    const heights: Record<string, number> = {};
+    for (const [height, name] of byHeight) {
+        heights[name] = height;
+    }
+    return { ascii, heights, ramps };
 }
 
 // The floor's tiles, a row a string from the north, over the box: FloorDef.ascii
@@ -246,6 +408,12 @@ export const ARCHIVE_HEART = {
     // The floor's box and its tiles (FloorDef.rect and ascii), ARCHIVE_CHARS saying what each is
     box: BOX,
     ascii: floorAscii(),
+    // Each tile's height and ramp (FloorDef.levels), and the heights the platform's parts stand at
+    levels: floorLevels(),
+    heights: LEVEL,
+    terrace: TERRACE,
+    ruinAt: RUIN_AT,
+    islandRaise: ISLAND_RAISE,
 };
 
 // MapDef.bossArena, in world tiles
@@ -268,6 +436,17 @@ const ROOTS = [62769, 62770];
 // diagonally (type 11) along the face it's on
 export const GATE = 62684;
 const LOC_DIAGONAL = 11;
+// The Archive's own walls round the rim, the real room's straight pieces
+// (TFA_WALLKIT_ARCHIVE03_STRAIGHT01 and 02, 3 by 11, 770 triangles, 6.8 tiles up and 6 down): one
+// along the north face, standing on the void a tile out, and one sunk along each of the east and
+// west faces, so they don't loom
+export const WALLS = [62927, 62928];
+// Each wall's south-west tile, its turn, and how far its ground's raised or sunk (tiles)
+const RIM_WALLS: { x: number; y: number; rotation: number; raise: number; id: number }[] = [
+    { x: 27, y: PLATFORM.y1 + 2, rotation: 1, raise: LEVEL.high + 0.25, id: WALLS[0] },
+    { x: PLATFORM.x1 + 2, y: 27, rotation: 2, raise: -2, id: WALLS[1] },
+    { x: PLATFORM.x0 - 4, y: 27, rotation: 0, raise: -2, id: WALLS[1] },
+];
 
 // What blocks, [loc id, tiles across, tiles deep] unturned: the build's sizes without the cache
 type Solid = [id: number, sizeX: number, sizeY: number];
@@ -280,8 +459,8 @@ export const SOLID_LOCS: Solid[] = [
     [GATE, 2, 1],
     [BRAZIER_FLAME, 1, 1],
 ];
-// Nothing here's walked through
-export const WALK_THROUGH: number[] = [];
+// The walls stand on the void, and block nothing of their own
+export const WALK_THROUGH: number[] = [...WALLS];
 
 // A loc on the floor's level (the bridge's, level 1), at an arena tile
 function place(ground: Ground, id: number, type: number, rotation: number, x: number, y: number) {
@@ -331,6 +510,51 @@ function placeGates(ground: Ground): void {
         const rotation = c.sx === c.sy ? 1 : 0;
         place(ground, GATE, LOC_DIAGONAL, rotation, pair.rim.x, pair.rim.y);
         place(ground, GATE, LOC_DIAGONAL, rotation, pair.island.x, pair.island.y);
+    }
+}
+
+// The walls round the rim, on their ground
+function placeWalls(ground: Ground): void {
+    for (const wall of RIM_WALLS) {
+        place(ground, wall.id, LOC_NORMAL, wall.rotation, wall.x, wall.y);
+        const across = wall.rotation & 1 ? 11 : 3;
+        const deep = wall.rotation & 1 ? 3 : 11;
+        raiseGround(ground, wall.x, wall.y, wall.x + across - 1, wall.y + deep - 1, wall.raise);
+    }
+}
+
+// The deck's corners over arena tiles x0..x1, y0..y1 (both ends in) raised (or sunk) so many
+// tiles: what stands there stands that high. Only where nothing of the platform's floor shares a
+// corner, as the floor's drawn at the deck's height under it.
+function raiseGround(
+    ground: Ground,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    tiles: number,
+) {
+    const corners = ground.sizeX + 1;
+    const heights = ground.grid.levels[1].heights;
+    for (let y = A + y0; y <= A + y1 + 1; y++) {
+        for (let x = A + x0; x <= A + x1 + 1; x++) {
+            const i = x + y * corners;
+            // Not the box's edge, the deck's own height (0 over the ground there)
+            if (heights[i] > 0) {
+                heights[i] = Math.max(
+                    1,
+                    Math.min(255, heights[i] + Math.round(tiles * HEIGHT_UNITS)),
+                );
+            }
+        }
+    }
+}
+
+// The islands stand at heights of their own, with the void round them and their gates
+function raiseIslands(ground: Ground): void {
+    for (const { name, sx, sy } of CORNERS) {
+        const r = islandRect(sx, sy);
+        raiseGround(ground, r.x0 - 1, r.y0 - 1, r.x1 + 1, r.y1 + 1, ISLAND_RAISE[name]);
     }
 }
 
@@ -422,6 +646,8 @@ export function buildArchiveHeart(context: BuildContext): GeneratedMap {
     placeIslands(ground);
     placeRoots(ground);
     placeGates(ground);
+    placeWalls(ground);
+    raiseIslands(ground);
     const sealed = sealFrom(ground.grid, context.locs, REGIONS, {
         outside: "block",
         label: "Archive's Heart",

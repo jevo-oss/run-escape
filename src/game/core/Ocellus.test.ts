@@ -143,7 +143,7 @@ describe("the map", () => {
         const groups = sim.floor!.layout.groups;
         expect(groups.get("heart")).toHaveLength(25);
         for (const name of ["ne", "nw", "se", "sw"]) {
-            expect(groups.get(`quadrant_${name}`)!.length).toBeGreaterThan(100);
+            expect(groups.get(`quadrant_${name}`)!.length).toBeGreaterThan(90);
             expect(groups.get(`island_${name}`)).toHaveLength(49);
         }
         for (const name of ["n", "e", "s", "w"]) {
@@ -381,7 +381,8 @@ describe("Ocellus, phase 1", () => {
             place(sim, spot.x, spot.y);
             use(sim, boss, "Keeper's Step");
             run(sim, 1);
-            expect(Math.hypot(boss.x - M.x, boss.y - M.y)).toBeCloseTo(10.5, 0);
+            // (pushed off a ledge, a terrace's or the Heart's, by up to his radius's give)
+            expect(Math.abs(Math.hypot(boss.x - M.x, boss.y - M.y) - 10.5)).toBeLessThanOrEqual(1);
             const away = Math.hypot(boss.x - sim.player.x, boss.y - sim.player.y);
             expect(away).toBeGreaterThanOrEqual(6);
             expect(away).toBeLessThanOrEqual(13.5);
@@ -1331,6 +1332,22 @@ function toLatePhase(sim: Sim, boss: Enemy, phase: number): void {
     sim.enemies.filter((e) => e !== boss).forEach((e) => (e.dead = true));
 }
 
+// Walks straight to a point at the hero's pace: the seconds it took
+function walkTo(sim: Sim, to: { x: number; y: number }): number {
+    let seconds = 0;
+    for (let i = 0; i < 4 * TICKS_PER_SECOND && !sim.runOver; i++) {
+        const dx = to.x - sim.player.x;
+        const dy = to.y - sim.player.y;
+        const length = Math.hypot(dx, dy);
+        if (length < 0.15) {
+            break;
+        }
+        sim.step(dx / length, dy / length);
+        seconds += 1 / TICKS_PER_SECOND;
+    }
+    return seconds;
+}
+
 const QUADRANT = (sim: Sim, corner: string) => sim.floor!.layout.groups.get(`quadrant_${corner}`)!;
 const goneFor = (sim: Sim, tiles: number[]) =>
     tiles.every((i) => sim.floor!.layout.type[i] === TYPE_PILLAR || sim.floor!.isGone(i, sim.tick));
@@ -1472,11 +1489,12 @@ describe("Ocellus, phase 3", () => {
         const ne = QUADRANT(sim, "ne");
         expect(ne.every((i) => sim.floor!.dropWarnAt[i] !== -1)).toBe(true);
         run(sim, REACT);
-        // Back to the Heart's corner
+        // Up the quadrant's stair onto the Heart (its corner's a ledge)
         const before = sim.player.hp;
-        const way = { x: M.x - spot.x, y: M.y - spot.y };
-        const length = Math.hypot(way.x, way.y);
-        run(sim, unleash.windup - REACT + 0.2, way.x / length, way.y / length);
+        const left =
+            walkTo(sim, { x: M.x + 2, y: M.y + 3.4 }) + walkTo(sim, { x: M.x + 2, y: M.y + 1.5 });
+        expect(REACT + left).toBeLessThanOrEqual(unleash.windup);
+        run(sim, unleash.windup - REACT - left + 0.2);
         expect(sim.player.hp).toBe(before);
         expect(goneFor(sim, ne)).toBe(true);
         run(sim, 20);
@@ -1525,8 +1543,13 @@ describe("Ocellus, phase 3", () => {
             place(sim, spot.x, spot.y);
             expect(sim["attackOpen"](boss, unleash)).toBe(true);
             use(sim, boss, "Unleash");
-            run(sim, 0.3, Math.cos(angle + Math.PI), Math.sin(angle + Math.PI));
-            run(sim, 3, Math.cos(angle + Math.PI), Math.sin(angle + Math.PI));
+            run(sim, 0.3);
+            // Up its stair onto the Heart
+            const side = Math.sign(Math.cos(angle));
+            const left =
+                walkTo(sim, { x: M.x + 2 * side, y: M.y + 3.4 }) +
+                walkTo(sim, { x: M.x + 2 * side, y: M.y + 1.5 });
+            run(sim, Math.max(0, 3 - left));
             quiet(sim, boss);
         }
         expect(sim.unleashesLanded).toBe(2);
@@ -1764,22 +1787,31 @@ describe("Ocellus, phase 4", () => {
         const sim = createSim();
         const boss = startFight(sim);
         toLatePhase(sim, boss, 4);
-        // Along the row south of the Heart, never back onto a tile a crash has cracked
-        place(sim, M.x - 4.4, M.y - 3);
+        // North up the west seam's slope west of the Heart (no ledge on the way), never back onto
+        // a tile a crash has cracked
+        place(sim, M.x - 4, M.y - 3.4);
         use(sim, boss, "Void Chains");
         boss.bossState!.chain = { attack: chains, left: chains.chain!.times };
         const hp = sim.player.hp;
         for (let k = 0; k < 4; k++) {
             // Each link's begun a tick after the last lands
             let mark = sim.hazards.find((h) => h.landTick > sim.tick);
-            while (!mark) {
+            while (!mark && !sim.runOver) {
                 run(sim, 0.02);
                 mark = sim.hazards.find((h) => h.landTick > sim.tick);
             }
-            const since = (sim.tick - mark.startTick) / TICKS_PER_SECOND;
+            expect(mark).toBeDefined();
+            const since = (sim.tick - mark!.startTick) / TICKS_PER_SECOND;
             run(sim, REACT - since);
-            run(sim, 0.4, 1, 0);
-            run(sim, (mark.landTick - sim.tick) / TICKS_PER_SECOND);
+            // Out of its reach, north, before it lands
+            const clear = chains.ground!.radius + sim.player.radius + 0.05;
+            while (
+                Math.hypot(sim.player.x - mark!.x, sim.player.y - mark!.y) < clear &&
+                sim.tick < mark!.landTick
+            ) {
+                sim.step(0, 1);
+            }
+            run(sim, (mark!.landTick - sim.tick) / TICKS_PER_SECOND);
         }
         expect(sim.player.hp).toBe(hp);
     });

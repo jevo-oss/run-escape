@@ -72,7 +72,8 @@ describe("the Archive's Heart", () => {
                 .replace(/[acik]/, "q")
                 .replace(/[bdjl]/, "q")
                 .replace(/[ACIK]/, "Q")
-                .replace(/[BDJL]/, "Q");
+                .replace(/[BDJL]/, "Q")
+                .replace(/[WXYZ]/, "R");
         for (let y = box.y0; y <= box.y1; y++) {
             for (let dx = 0; dx <= middle.x - box.x0; dx++) {
                 const west = side(charAt(middle.x - dx, y))

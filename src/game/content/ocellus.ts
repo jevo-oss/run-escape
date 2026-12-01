@@ -169,6 +169,23 @@ export const OCELLUS_SPOTS = {
     swordDrop: 4280,
 };
 
+// How the real Archive's floor breaks up (all frame animations): its arena collapse, a 5 by 5
+// chunk of rubble crumbling (TFA_OCELLUS_ARENA_COLLAPSE01 to 03, model 62697, 824 triangles) and
+// a smaller heavier one (04, 62735, 2.6k); the falling debris (4346 to 4348, model 62687, 2k);
+// the cracks across the floor (TFA_OCELLUS_CRACK01 to 03, locs of 1 by 5.5 tiles, 1.2k); the
+// debris loc (62702); and the Archive's two floor tiles (63207, 63224), the void's platforms
+// (62691, 62692) and the gap's jump platforms (62686 to 62690)
+export const COLLAPSE_IDS = {
+    chunks: [4331, 4332, 4333],
+    chunkHeavy: 4334,
+    debris: [4346, 4347, 4348],
+    cracks: [62703, 62704, 62705],
+    debrisLoc: 62702,
+    tiles: [63207, 63224],
+    voidPlatforms: [62691, 62692],
+    jumpPlatforms: [62686, 62687, 62688, 62689, 62690],
+};
+
 // The Guthixian anchor from the real room's hall (TFA_ARTEFACT_ANCHOR), the fight's button
 // thrown down (FightAbilityDef.anchor), and the Anchor item's icon for its button (none of the
 // hall's artefacts is an item)
