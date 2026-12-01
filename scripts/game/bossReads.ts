@@ -283,7 +283,7 @@ export function openWay(
         const cy = x * Math.sin(turn) + y * Math.cos(turn);
         const tx = player.x + cx * 1.6;
         const ty = player.y + cy * 1.6;
-        if (room(tx, ty) && !sim.grid.isSolid(Math.floor(tx), Math.floor(ty))) {
+        if (room(tx, ty) && openTo(sim, tx, ty)) {
             return { x: cx, y: cy };
         }
     }
@@ -352,11 +352,7 @@ export function sharedPocket(
             const angle = (i * Math.PI) / 8;
             const x = player.x + Math.cos(angle) * reach;
             const y = player.y + Math.sin(angle) * reach;
-            if (
-                room(x, y) &&
-                !sim.grid.isSolid(Math.floor(x), Math.floor(y)) &&
-                !inAny(x, y, 0.5)
-            ) {
+            if (room(x, y) && openTo(sim, x, y) && !inAny(x, y, 0.5)) {
                 return { x: Math.cos(angle), y: Math.sin(angle) };
             }
         }
@@ -770,11 +766,7 @@ function realmDodge(sim: Sim, boss: Enemy): Point | undefined {
             const x = player.x + dx * reach;
             const y = player.y + dy * reach;
             const fromBoss = Math.hypot(x - boss.x, y - boss.y);
-            if (
-                sim.grid.isSolid(Math.floor(x), Math.floor(y)) ||
-                !room(x, y) ||
-                fromBoss < boss.radius + player.radius + 0.3
-            ) {
+            if (!openTo(sim, x, y) || !room(x, y) || fromBoss < boss.radius + player.radius + 0.3) {
                 continue;
             }
             const score = (danger(x, y) ? 100 : 0) + reach + Math.abs(fromBoss - beside) * 0.5;
@@ -925,7 +917,7 @@ export function fanStep(
             if (
                 distance < bestDistance &&
                 room(x, y) &&
-                !sim.grid.isSolid(Math.floor(x), Math.floor(y)) &&
+                openTo(sim, x, y) &&
                 !onLine(x, y) &&
                 Math.hypot(x - boss.x, y - boss.y) > boss.radius + 2
             ) {
@@ -1793,6 +1785,42 @@ function straightOver(sim: Sim, x: number, y: number): boolean {
                 return false;
             }
         }
+    }
+    return true;
+}
+
+// Whether a spot's walkable and walked to straight off the player, no ledge in the way (a
+// floor's heights: only its ramps go up or down), as a dodge's step is
+function openTo(sim: Sim, x: number, y: number): boolean {
+    if (sim.grid.isSolid(Math.floor(x), Math.floor(y))) {
+        return false;
+    }
+    const floor = sim.floor;
+    if (!floor?.hasLevels) {
+        return true;
+    }
+    const player = sim.player;
+    const length = Math.hypot(x - player.x, y - player.y);
+    let last = floor.index(Math.floor(player.x), Math.floor(player.y));
+    for (let d = 0.25; d <= length + 0.01; d += 0.25) {
+        const t = Math.min(1, d / Math.max(length, 0.01));
+        const at = floor.index(
+            Math.floor(player.x + (x - player.x) * t),
+            Math.floor(player.y + (y - player.y) * t),
+        );
+        if (at !== last && at >= 0 && last >= 0) {
+            const step = at - last;
+            const across = Math.abs(step) === 1 || Math.abs(step) === floor.sizeX;
+            const corner = last + Math.sign(step - Math.round(step / floor.sizeX) * floor.sizeX);
+            if (
+                across
+                    ? floor.ledgeBetween(last, at)
+                    : floor.ledgeBetween(last, corner) || floor.ledgeBetween(corner, at)
+            ) {
+                return false;
+            }
+        }
+        last = at;
     }
     return true;
 }
