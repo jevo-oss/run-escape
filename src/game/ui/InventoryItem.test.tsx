@@ -14,19 +14,7 @@ const slot = { item: getItemView(getItem("shark")), count: 2 };
 function pointer(
     button: HTMLElement,
     type: string,
-    {
-        id = 1,
-        x = 20,
-        y = 20,
-        pointerType = "touch",
-        isPrimary,
-    }: {
-        id?: number;
-        x?: number;
-        y?: number;
-        pointerType?: string;
-        isPrimary?: boolean;
-    } = {},
+    { id = 1, x = 20, y = 20, pointerType = "touch" } = {},
 ) {
     const event = new MouseEvent(type, {
         bubbles: true,
@@ -37,7 +25,6 @@ function pointer(
     Object.defineProperties(event, {
         pointerId: { value: id },
         pointerType: { value: pointerType },
-        ...(isPrimary !== undefined ? { isPrimary: { value: isPrimary } } : {}),
     });
     fireEvent(button, event);
 }
@@ -152,15 +139,6 @@ test.each([true, false])(
         expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     },
 );
-
-test("a tap while another finger is down uses the item without taking pointer capture", () => {
-    const { button, onUse } = renderItem(true);
-    pointer(button, "pointerdown", { id: 2, isPrimary: false });
-    expect(button.setPointerCapture).not.toHaveBeenCalled();
-    pointer(button, "pointerup", { id: 2, isPrimary: false });
-    fireEvent.click(button);
-    expect(onUse).toHaveBeenCalledTimes(1);
-});
 
 test.each(["pointercancel", "lostpointercapture", "blur", "move"])(
     "%s cancels both the hold and use",

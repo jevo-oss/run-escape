@@ -49,11 +49,6 @@ export class TouchStick {
         return this.fingers.length > 0;
     }
 
-    // Whether this finger is one the stick is tracking (the thumb, or one waiting)
-    has(id: number): boolean {
-        return this.fingers.some((finger) => finger.id === id);
-    }
-
     // Where the thumb is, on screen
     get thumbX(): number {
         return this.fingers.length > 0 ? this.fingers[0].x : this.centerX;
