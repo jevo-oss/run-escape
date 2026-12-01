@@ -218,7 +218,7 @@ export class ArenaFloor {
                 }
                 const a = this.edgeHeight(i, dir);
                 const b = this.edgeHeight(j, (dir + 2) & 3);
-                if (Math.abs(a - b) > LEVEL) {
+                if (Math.abs(a - b) > Math.max(LEVEL, def.step ?? 0)) {
                     grid.addLedge(this.x0 + x, this.y0 + y, dir === FLOOR_EAST ? "east" : "north");
                     (dir === FLOOR_EAST ? this.ledgeEast : this.ledgeNorth)[i] = 1;
                 }

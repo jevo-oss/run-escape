@@ -1721,10 +1721,6 @@ export type BossPhasesDef = {
             message?: string;
             // every on hard mode
             hardEvery?: number;
-            // The lowest of the floor goes first: a tile's taken as if it were this many tiles
-            // further out for each tile it stands lower than what's left does on the whole, nearer
-            // for each it's higher (FloorDef levels; the Archive's south slabs before its north)
-            byHeight?: number;
         };
         // Up in the air through this phase (BossState.lift): drawn height tiles higher, and taking
         // share of every hit. An anchor (FightAbilityDef.anchor) thrown within reach tiles of the
@@ -3979,6 +3975,9 @@ export type FloorDef = {
     // otherwise. A ramp's height is its middle's: ramps one after another the same way make one
     // long slope (FloorTileRuleDef.ramp).
     levels?: { ascii: string[]; heights: Record<string, number>; ramps?: string[] };
+    // Heights closer than this many tiles are a step anyone walks up, not a ledge (where ramps
+    // that don't line up meet)
+    step?: number;
     // Its pillars stop a boss's bullets too (BulletPatternDef: a rift's bolts), as they stop
     // everyone's shots
     pillarsStopBullets?: boolean;

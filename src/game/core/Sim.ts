@@ -20466,30 +20466,14 @@ export class Sim {
     // the next, and the last of them all that's left within the one before
     private ringTiles(rings: NonNullable<BossPhasesDef["phases"][number]["rings"]>, k: number) {
         const floor = this.floor!;
-        // The first ring's all that's left past the next (it's the disc's edge)
-        const outer = k === 1 ? Infinity : rings.radii[k - 1];
+        const outer = rings.radii[k - 1];
         const inner = k >= rings.radii.length - 1 ? -1 : rings.radii[k];
         const tiles: number[] = [];
-        // The lowest goes first (byHeight): taken as if further out by how much lower it is than
-        // what's left is on the whole, nearer by how much higher
-        let mean = 0;
-        if (rings.byHeight) {
-            let count = 0;
-            for (let i = 0; i < floor.layout.mask.length; i++) {
-                if (floor.isStanding(i)) {
-                    mean += floor.layout.height[i];
-                    count++;
-                }
-            }
-            mean /= Math.max(1, count);
-        }
         for (let i = 0; i < floor.layout.mask.length; i++) {
             if (!floor.isStanding(i)) {
                 continue;
             }
-            const away =
-                this.tileAway(i) +
-                (rings.byHeight ? rings.byHeight * (mean - floor.layout.height[i]) : 0);
+            const away = this.tileAway(i);
             if (away <= outer && away > inner) {
                 tiles.push(i);
             }
