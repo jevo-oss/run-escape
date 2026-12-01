@@ -58,9 +58,10 @@ go stale. Add anything that cost you time to work out.
 | The shot editor for cinematics (`?director=<map id>`)  | `client/CinematicDirector.ts`, `ui/DirectorPanel.tsx`                  |
 | Recording a cinematic as a trailer MP4 (ffmpeg)        | `client/TrailerRecorder.ts`, `scripts/dev/trailer-server.ts`           |
 | Yama's fight in burnt Varrock, and its design          | `content/yama.ts`, `docs/design/yama.md`                               |
-| Ocellus, the Archive's Heart: the fight's plan         | `docs/design/ocellus.md` (its section 13: being built)                 |
+| Ocellus, the Archive's Heart: the fight's plan         | `docs/design/ocellus.md` (its "Built as" notes say what was built)     |
 | Ocellus's ids; his arena, its floor and its lights     | `content/ocellus.ts`, `archiveHeart.ts`, `maps/archiveHeart.ts`        |
 | His attacks, the Anchor; a floor held, cracked, rent   | `content/archiveHeart.ts`, `Sim.fireAnchor`, `ArenaFloor.hold`, `rend` |
+| Ocellus's artefacts: boons on islands, the HUD's row   | `ArenaFeatures.artefacts`, `Sim.stepArtefacts`, `ui/AbilityButton.tsx` |
 | Portals: his gates and rifts, through for all          | `core/portals.ts`, `Sim.portals`, `BossFightView.drawPortals`          |
 | The Blade, its hands and discharge; a phase's form     | `EnemyDef.charge`, `Sim.hands`, `Sim.enterPhase`, `BossPhasesDef`      |
 | Bosses asleep on a map to walk round (`MapDef.lairs`)  | `Sim.stepLair`, `docs/DEVELOPMENT.md` (A hero of their own)            |
@@ -380,8 +381,9 @@ desktop build.
   its window never shows (nothing in a run's tick asks for it).
 - `?autostart=wizard` starts a run right away, `?stress=300` adds goblins, and F3 shows collision.
 - `?devtools` shows the Tombs of Amascut's testing buttons (god mode, skip to boss, straight to
-  any boss or the Wardens), and an act that isn't out yet (`ActDef.released`). Without it the
-  dev server plays as players will, the tunnel included.
+  any boss or the Wardens), a boss fight's Next phase (`Sim.devNextPhase`: Ocellus a phase at a
+  time), and an act that isn't out yet (`ActDef.released`). Without it the dev server plays as
+  players will, the tunnel included.
 - `await frameProbe.sample(60)` gives a frame's triangles, draws and CPU time. Compare those rather
   than the frame rate: headless runs on a software rasterizer.
 - Enemies are baked per map when a run starts, so an enemy from another map, spawned from the

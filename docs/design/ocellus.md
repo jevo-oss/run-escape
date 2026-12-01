@@ -612,6 +612,38 @@ the player's asked to cross over mid-fight, under his rifts, to claim them while
 The Fragment (62966) is in the Blade (it's what charges), and the Anchor (62968) is the button: so
 all six of the hall's artefacts are in the fight.
 
+**Built as** (step 9, 2026-12-01), `ArenaFeatures.artefacts` (`ArenaArtefactDef`, `ArtefactBoon`),
+`Sim.artefacts` and each hero's `artefacts`, `OCELLUS_ARTEFACTS` in `content/archiveHeart.ts`,
+tested in `core/Ocellus.test.ts`:
+
+- **Where**: one on each island's middle tile, its loc drawn by the fight (`BossFightView`), not
+  the map's, so it can go: the Lantern on the south-east island, the Mask the south-west, the
+  Fresnel casing the north-west, the Chainlinks the north-east. The locs (2 by 1, 280 to 1,126
+  triangles) are each artefact on its own low stand, not a plinth of their own, and small from
+  the game's camera: a ring of Guthix's green breathes on the floor round a standing one, so it
+  reads as something to walk onto. Walked within 0.9 of its middle, it's yours: it rises and
+  fades, the soul fragment's regain (4314) plays, and a toast says what it does.
+- **The boons** as the table, with the Lantern's quarter second added to every windup of his
+  (chains' links too, `startBossAttack`), the Mask a hit that would kill leaving 1 (once), the
+  Fresnel casing ten shots at three times (drawn no differently: the bolts are too small to
+  tell), the Chainlinks the Anchor's reach 2 further (4 to 6, 5 to 7 while he's spent) and its
+  bind a second longer.
+- **The HUD**: a row of four small squares left of the Anchor's button (`ArtefactRow`), faint
+  while an artefact's on its island, lit green once yours (the Fresnel casing's shots left on
+  it), greyed when spent or lost, struck through when lost. None of the artefacts is an item, so
+  the icons are items that look the part: a lit bullseye lantern (4550), a tribal mask (6335),
+  the observatory's lens (603) and a chain (22414).
+- **Devoured**: an artefact is lost when the floor under it goes, whoever took it (he heals 3% of
+  his hitpoints for it, never past his phase's top, "The Archive is mine to read."). At the
+  Sundering he takes the islands with their artefacts first (after none you're on). At the
+  Sundering and at Obliteration he's at his phase's top already, so the 3% does nothing there:
+  what's lost then is the boon. It heals him only when an island you've stood on too long goes
+  with its artefact still on it.
+- **Hard mode** has none (`artefacts.hard` unset), as section 9 proposed.
+- **The bot** (`artefactTrip`, `bladeFightMove`) crosses to the nearest island with an artefact
+  through its gate when nothing's coming and the straight walk to the gate's clear, walks onto
+  it, and goes back through as before. `GATES=never` never does.
+
 ## 9. Why it's the hardest, and the numbers to aim at
 
 The hardest fights today, by the bots (`awakened-vardorvis.md` 10, as they are since 2026-11-13,
@@ -694,6 +726,63 @@ person: phase 4 is where the design has room (the rings every 10 or 11 s, fewer 
 drag-down giving back a ring only when he's bound too), or phase 3's Siphon not given back by a
 fetch in full. The tick's 0.05 to 0.13 ms on average with phases 3 and 4 in.
 
+**The final tuning** (step 11, 2026-12-01, `MAP=ocellus META=max ARMOURY=max DODGE=1`, with the
+artefacts in and the bot taking them). The artefacts alone moved the careful bot from 62% to 58%
+and the reacting bot from 1.3% to 7% (the Lantern's quarter second is worth most to a bot that's
+a quarter second late). What was tried, 100 careful and 100 to 300 reacting seeds each:
+
+| Change                                                               | Careful | Reacting |
+| -------------------------------------------------------------------- | ------- | -------- |
+| With the artefacts, nothing else                                     | 58%     | 7%       |
+| A fetched fragment gives back half                                   | 52%     | 3%       |
+| And phases 3 and 4 quicker (tempo 0.75, 0.7), rings 11 s, Hand 32°/s | 61%     | 1%       |
+| Half back, Hand 34°/s, Siphon every 10 s, 40% back                   | 57%     | 0%       |
+| Half back, Hand 34°/s, phases at 75/50/14% (phase 3 the longest)     | 55%     | 2%       |
+| And 31,000 hitpoints                                                 | 45%     | 0%       |
+| Hand 30°/s                                                           | 61%     | 3%       |
+| Hand 32°/s (200 and 300 seeds)                                       | 46%     | 1.0%     |
+| And phase 4 harder (rings 10 s, 0.15 of a hit while he's up)         | 47%     | —        |
+| **Hand 31°/s (200 and 300 seeds): kept**                             | **50%** | **2.3%** |
+
+**Kept**: 31,000 hitpoints; phases at 75%, 50% and 14% (phase 1 25%, phase 2 25%, phase 3 36%,
+phase 4 14%), the second hand from 63% and Unleash from 48% with them; the Hand at 31 degrees a
+second (from 40); a fetched fragment gives back half of what it held (`siphon.back`). Rings stay
+12 s (10 on hard).
+
+**Why the careful bot stays near half.** Every lever tried costs the reacting bot as much as the
+careful one or more, and the reacting bot is the one at the floor of its band. Phase 4 can't
+touch the careful bot at all: it dodges every chain and Beam the tick they start and drags him
+down every time it's ready, so of the careful runs that reach phase 4 nine in ten win, at 10 s
+or 12 s rings, a fifth or 0.15 of a hit (one more change there moved it from 46% to 47%).
+Phases 3 and 4 quicker gave him more attacks to miss and more guard downs, and the careful bot
+more openings: it went up. What kills the careful bot is phase 3's attrition (the Siphon above
+all, then the void bolt and the floor), which kills the reacting bot first. The gap between the
+two is the Hand, a pure reaction test: at 40 degrees a second the reacting bot died there 57
+times in 100 and the careful one 3; easing it was the one lever that raised the reacting bot
+more than the careful one, and the hitpoints and the longer phase 3 then took the careful one
+down. The bot reacts at once and plans the Hand's notch to the tick, which a person can't; a
+person will sit between the two bots, and the playtest decides where. The careful target
+(15-25%) isn't met; the reacting one (1-3%) is. `GATES=never` doesn't make the careful bot worse
+(56%): its trips to the islands for the artefacts cost it about what their boons give. For the
+reacting bot the gates matter (0.3% without them, 2.3% with). `ANCHOR=never` died 9 times in phase
+2, 28 in phase 3, and the 13 that reached phase 4 ascended. **The tick** is 0.08 to 0.16 ms on
+average through each phase; at its peak 5 to 6 ms as a quadrant falls to Unleash and 2 to 3 ms
+through Obliteration's fall, with one-off ticks of about 26 to 28 ms as he rises and as he dies
+(his death's floor coming back, not a fall).
+
+The final table, filling in the targets above:
+
+| Bot (seeds)                   | Ocellus                                                                  | Target        |
+| ----------------------------- | ------------------------------------------------------------------------ | ------------- |
+| `GOD=1` (20)                  | 20 wins, **5:20** on average (4:53 to 5:48); phases 78, 68, 108 and 71 s | 4:30-6:00     |
+| Careful (200)                 | **99 wins, 50%**                                                         | 15-25%        |
+| Reacting, `REACT=0.25` (300)  | **7 wins, 2.3%**                                                         | 1-3%          |
+| Hard, careful (300)           | **15 wins, 5%**                                                          | ≤ 3%          |
+| Hard, reacting (200)          | **0**                                                                    | 0             |
+| `ANCHOR=never` (50)           | **0**                                                                    | never wins    |
+| `GATES=never`, careful (200)  | 113 wins, 56%                                                            | wins far less |
+| `GATES=never`, reacting (300) | 1 win, 0.3%                                                              |               |
+
 ### Hard mode
 
 Open once he's beaten, as the other fight maps' are: 1.3 times his hitpoints and damage, and his
@@ -719,6 +808,40 @@ attacks 15% closer together (`HARD_BOSS_INTERVAL`). Ours on top, proposals:
   Siphon's damage go in `except` where a task avoids damage only if they truly can't be avoided
   (the Siphon can't; Unleash can).
 
+**Built as** (step 11, 2026-12-01), with Dynny's answers (section 15):
+
+- **Unlock**: open from the start, no requirement (built in step 2).
+- **Hard mode**: the map's `hard`, 1.3 times his hitpoints and **1.5 times his damage** (1.3 as
+  proposed left the careful bot winning 8.5% of 200; 1.45 times the hitpoints instead was 5.5%,
+  and 1.5 times the damage 5% of 300: multipliers don't bring it to 3%), and
+  `HARD_BOSS_INTERVAL`, as every fight map's; no artefacts (`ArenaFeatures.artefacts` without
+  `hard`); a ring every 10 s (`rings.hardEvery`); and the **Void Augmenter** (16680, idle 14903, 80 hitpoints), thrown in
+  phase 3 as the Rift and the Siphon are and spaced with them (`BossAttackDef.hard`: only hard
+  mode picks it). While it's up his time between attacks is 0.85 times (`EnemyDef.quickens`), and
+  it's gone by itself 16 s after it lands, or shot down.
+- **The Ascension crossbows as the reward** (Dynny's answer 8): beating him unlocks them for
+  other runs (`unlock` `killBoss`, as Phosani's Nightmare staff and Kree'arra's Armadyl crossbow
+  are), no longer `pickOnly`, offered to ranged adventurers on a level up. In the fight they
+  were tuned to (16 to 23 a bolt) they're the weakest ranged weapon at its top (32 a second on
+  one target by `measure-weapon-dps`, the Crystal bow 35, the Armadyl crossbow 74, the Twisted
+  bow 85 and 150 on a boss). So their levels' damage is doubled (32, 38, 46), 64 a second at
+  their top with two pierced, under the Armadyl crossbow on one target and over the Bow of
+  Faerdhinen (58), and the fight keeps its numbers by `MapDef.fight.weaponDamage` 0.5: the
+  Archivist's bolts hit for exactly what they did. Not their look on the Wardrobe (the default
+  of section 15's question 8): the weapon is the reward.
+- **Orion**: the trophy (item 34646) and its pet (`pets.ts`, follower 16631, the Blade-wielding
+  look, idle 14882, walk 14883), 1 in 10 for killing him and certain on hard, as the Dark
+  squirrel is. His model is 4.8k triangles, the heaviest pet: it follows on every map.
+- **Combat Achievements** (`combatTasks.ts`, ten): reach phase 2 (easy) and phase 4 (medium); take
+  all four artefacts in one fight (hard, a new goal, `artefacts`, never followed on hard mode,
+  which has none); bind him with the Anchor six times (hard); kill him (elite); make his Cleave
+  miss three times (elite); kill him without being hit by Unleash or the Beam (master); kill him
+  in under 5:30 (master, `COMBAT_SPEED_SECONDS.ocellus`, a guess above the `GOD=1` bot's 4:56);
+  kill him on hard (master); and kill him on hard taking 15 or less, the Siphon not counted
+  (grandmaster). Section 9's _The Archive Holds_, _Refused_, _Grounded_ and _Nothing Lost_ need
+  goals of their own (quadrants standing at a phase's end, refusals in a phase, rings taken,
+  fragments lost); they're left for a later pass.
+
 ## 10. Music
 
 **"Ascension"** (OSRS track 894, in our cache's music index as MIDI; 7:05), from phase 3, when he
@@ -734,6 +857,36 @@ How music's wired today: `MapDef.music` names a track, and `GameClient` plays it
 - A track for a phase (section 11.11): `BossPhasesDef.phases[i].music`, crossfaded by `GameClient`
   as the phase begins. With only `MapDef.music`, it'd be Ascension from the start, which is a fine
   first build.
+
+**Built as** (step 10, 2026-12-01): `MapDef.music` Artifacts of Old, and phase 3's `music`
+Ascension. `GameClient` crossfades on the phase's `bossStage` event, as the Sundering begins (3 s,
+`GameAudio.playMusic`'s `fade`: the old track goes quiet as the new comes up, then it's let go).
+A trailer's recording takes the switch at once, as it took tracks before.
+
+**The rest of step 10, built as**:
+
+- **The lower Archive** (11.12): `FloorDef.below`, a scatter of the Archive's roots (62769,
+  62770, 300 triangles) and fallen shelves (62781, 778) far down, one to every 5 by 5 tiles of
+  floor, its spot, piece, depth (3 to 6 tiles) and turn from a hash of its cell and the floor's
+  seed, tinted the void's dim purple, drawn only where a hole's near (`FloorView.drawBelow`, as
+  `under` is). The standing shelves (1.9k) were left out for the phone. Nothing's drawn while the
+  floor's whole. `FloorDef.under` stays the Wardens' pillars and beams.
+- **Sounds**: the game never plays an animation's own sounds, so his attacks were silent. Each now
+  has the sound its own animation's frames name (`OCELLUS_SOUNDS`, from `sounds.ts seqs`): the
+  charge's gathering and burst, his teleport, Unleash going up and landing, the slash, the
+  superior slash (Cleave), his death, the reach into the Heart, the root arm and Obliteration
+  (a phase's own threshold `sound`, new). The chains' crash and the Beam borrow two of the
+  transformation's (12535, 12631): their own animations have none. The Anchor plays his expend's
+  crash (12505) as it lands, and the player bends to set it down (827, the bury).
+- **Water's bolt** is drawn three times its size, not twice.
+- **Lights**: the room darkens as the floor goes, `phases[i].light`: ambient 0.72, 0.62 from phase
+  3, 0.5 in phase 4.
+- **The intro**: "Hooded Figure" on screen as he stands there (`BossIntroDef.before`, until 2.4 s
+  after he rises), fading to "Ocellus, The Archive's Heart" as he changes. The shot editor
+  (`?director=`) is for a map's `MapDef.cinematic`; his intro is a `BossIntroDef` with its pan, so
+  it's tuned in the content, not there.
+- **A dev's start at a phase**: `?devtools` on the dev server shows **Next phase (dev)** beside God
+  mode in a boss fight (`Sim.devNextPhase`), to play a phase on its own.
 
 ## 11. Engine changes
 
@@ -790,6 +943,14 @@ and `devour`, `shatters`, `scars`, `spaced`, `summon.thrown.onGroups`, `EnemyDef
 `bursts.shootable`, `BossDef.fallRebuild` and a ground mark's `tile` spot. `docs/DEVELOPMENT.md`
 has them.
 
+**Built in steps 9 to 11**: row 8 (`ArenaFeatures.artefacts`, `Sim.artefacts`, `Hero.artefacts`,
+the HUD's row), row 11 (`BossPhasesDef.phases[i].music`, `GameAudio`'s crossfade) and row 12
+(`FloorDef.below`: a scatter far down, not `under` as a kit), and of row 15 the artefacts, a spare
+quadrant for Unleash, and the long walk round to him across the gaps. Row 13's dropped (open from
+the start). New beside them: `BossAttackDef.hard`, `EnemyDef.quickens`, `rings.hardEvery`, a
+phase's `threshold.sound`, `BossIntroDef.before`, `siphon.back`, `MapDef.fight.weaponDamage`, the
+`artefacts` Combat Achievement goal and `Sim.devNextPhase`.
+
 Co-op: section 15 asks. If it's in, portals need the movement prediction to know them (or to be
 corrected as on ice), each hero's Anchor is their own, Unleash takes the quadrant most of the party
 is on, the fragment is the hero's own, and everything that hits where a player stands goes through
@@ -842,6 +1003,15 @@ each shakes half a second now, over 5 s not 4, and only one in four of what goes
 (`ArenaFloor.lost`) throws up chips, dust and grit (`FloorView`'s `MANY_SHARE`), which brought it to
 **46k at its peak**, sampled every second through it. The real room's unleash glow (4317-4320,
 2.8k) isn't used (7.3).
+
+**Measured with steps 9 to 11 in** (`frameProbe` at 844 × 390, the phone's camera, one sample
+each): phase 1 at rest 33k, a pair of Rending Charges 35k; phase 2 with a rift open by the
+north-east gate 38k, on an island by its artefact 30k; phase 3's Unleash on the south-east
+quadrant 42k (its peak), the lower Archive seen through the seams and the fallen quadrant 37k to
+40k; Obliteration sampled each 1.2 s from its start 33k, 33k, 36k and 37k, then the disc with the
+lower Archive all round it 37k, and the chains 30k. The lower Archive adds 2k to 5k where it's
+seen (its pieces are 300 and 778 triangles, one to every 5 by 5 tiles near a hole). All well under
+69k.
 
 Busiest by estimate before it was built: phase 2 with two rifts and a gate in view about 35k, phase 3's Unleash with
 holes and the lower Archive 40-50k. Each phase's busiest moment is measured with `frameProbe` at

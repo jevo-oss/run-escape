@@ -1462,8 +1462,8 @@ A boss's fight is in its `BossDef` and `BossAttackDef`, with no boss named in `S
       `most` a phase and never below `keep`, nor while its target's on an island. `siphon` tears a
       share of the target's hitpoints into a `SoulFragment` (`Sim.fragments`) flung to the farthest
       standing floor of its groups (an island only through an open gate), drifting back to the
-      boss: caught, it heals its hero; reaching the boss, the boss (to its phase's top,
-      `phaseTop`). A line swing's `shatters` drops a group's tiles under its strip, a cone swing's
+      boss: caught, it heals its hero (`back` of what it held); reaching the boss, the boss (to
+      its phase's top, `phaseTop`). A line swing's `shatters` drops a group's tiles under its strip, a cone swing's
       `scars` leaves lingering round marks across its wedge, `spaced` keeps a group of attacks so
       many seconds apart, and a summon's `thrown.onGroups` lands it on a group no hero's on.
       `EnemyDef.siphons` beams to its summoner, healing it unless a hero's across the beam
@@ -1479,10 +1479,31 @@ A boss's fight is in its `BossDef` and `BossAttackDef`, with no boss named in `S
       `anchorFightMove`: `escapeFloor` and `walkVia` (a walk over floor that's still there),
       `fetchFragment`, `voidStand`, and the drag-down in `anchorPress`; `TRACE=1` prints where the
       bot and its boss are every 2 s.
+    - Ocellus's islands and the rest. `ArenaFeatures.artefacts` stands `ArenaArtefactDef`s on the
+      floor (`Sim.artefacts`, each standing, taken or lost): walked onto, one's the hero's
+      (`Hero.artefacts`) with its `ArtefactBoon`, and one whose floor goes is lost to the boss,
+      healing it `heal` of its hitpoints (`stepArtefacts`); `threshold.devour` takes the groups
+      with one still on them first. The boons are read where they act: `warn` in
+      `startBossAttack`, `spare` in `damagePlayer`, `shots` in `fireMissiles` (`empowerShot`),
+      `chain` in `abilityReach` and `fireAnchor`. The HUD's row beside the fight's button is
+      `AbilityView.artefacts` (`ArtefactRow`), and `BossFightView` draws them and the ring round a
+      standing one. A phase's `music` is crossfaded to as it begins (`GameAudio.playMusic`'s
+      `fade`), its `threshold.sound` plays at its threshold, and `rings.hardEvery` is its clock
+      on hard mode. `BossAttackDef.hard` is an attack only hard mode has, and `EnemyDef.quickens`
+      a summon that, while up, shortens its boss's time between attacks (the Void Augmenter).
+      `BossIntroDef.before` puts a name on screen first, as what the boss seems. `FloorDef.below`
+      scatters locs far under a floor, drawn only near a hole (`FloorView.drawBelow`: the lower
+      Archive). `MapDef.fight.weaponDamage` scales its adventurer's weapons there, so a fight tuned
+      to a weapon keeps its numbers when the weapon's made stronger for other runs (the Ascension
+      crossbows, its reward). `Sim.devNextPhase` is `?devtools`' Next phase button. The bot crosses
+      to an island for its artefact (`artefactTrip`), stands on a quadrant whose island's gone
+      while he can still unleash (`spareQuadrants`, in `clearSpot`'s score), and walks the long
+      way round to him over the floor (`walkVia`) when no straight walk reaches.
 - A map's `music` names an OSRS track, and its recording (from the OSRS Wiki) goes in
   `src/media/music` as the name in lower case with underscores: `the_bane_of_ashihama.ogg` for
   Phosani's Nightmare. `GameClient` finds the files with a glob, so a track can be named before
-  its recording is in: the map is silent until it is, and nothing breaks.
+  its recording is in: the map is silent until it is, and nothing breaks. A phased boss's phase
+  can change it (`BossPhasesDef.phases[i].music`, crossfaded).
 - `MapDef.fight` makes a map one fight (Phosani's Nightmare, `content/phosani.ts`): no waves, its
   final boss event at 0, and the adventurer's starting weapon at `weaponLevel` from the first tick,
   with nothing in the fight dropping anything (`dropLoot` keeps only the collection log's
@@ -2893,8 +2914,9 @@ opens the original map viewer (loaded only then), `?bgtick` (dev only) keeps the
 browser tab that isn't being painted, `?notice` shows the notice even after it's been closed,
 `?movementDiagnostics` enables local co-op prediction measurements (see below),
 `?raidtest` (dev only) speeds up a raid (see Raids), `?devtools` (dev only) shows the Tombs of
-Amascut's testing buttons (god mode, skip to boss, straight to any boss or the Wardens) and an
-act that isn't out yet (`ActDef.released`),
+Amascut's testing buttons (god mode, skip to boss, straight to any boss or the Wardens), a
+boss fight's Next phase (Ocellus's, a phase at a time) and an act that isn't out yet
+(`ActDef.released`),
 `?director=battle_for_varrock` (dev only) opens the shot editor on a map's cinematics (see Props
 and opening cinematics), `?wholeFrames` bakes actors' frames as posed copies of their models, not
 as positions (see What gets drawn). F3
