@@ -1,5 +1,5 @@
 {
- "build": "0.39.0-a4a1f612",
+ "build": "0.39.0-177108f7",
  "version": "0.39.0",
  "minLauncher": "1.0.0",
  "minAndroid": "0.0.0",
@@ -8,14 +8,14 @@
  "cloudSaveUrl": "",
  "files": [
   {
+   "path": "assets/MapViewerApp-BK4HkUsX.js",
+   "sha256": "f468543e9dab6e209b5d0742e1f7706dea647dcf1a5fc7b4524417826e527320",
+   "size": 404160
+  },
+  {
    "path": "assets/MapViewerApp-CQvNz_OV.css",
    "sha256": "0c3b6373b96e25c437a9df7482d9bf0eb0913e755cfb399da143031d070c2895",
    "size": 12988
-  },
-  {
-   "path": "assets/MapViewerApp-YNXAO5Dm.js",
-   "sha256": "c978dc14a8473262ad2e0b888544f981716662d8208760e30e7542200f4855bf",
-   "size": 404160
   },
   {
    "path": "assets/RenderDataWorker-DCIJ05M-.js",
@@ -88,14 +88,14 @@
    "size": 4150250
   },
   {
-   "path": "assets/index-BaCo3FMK.css",
-   "sha256": "8945a75bcefda05ddccb04b9923e63760444014245b327828c227894cc2b052d",
-   "size": 190487
+   "path": "assets/index-B8ceLNSP.css",
+   "sha256": "0ade2e2200512e05fe238de246a79e74bff293f2cd54477f05201195700264a7",
+   "size": 196387
   },
   {
-   "path": "assets/index-BxxWAk3n.js",
-   "sha256": "727a4f3fcf7effca2df50851895d0c205171829519414ed983c2621a4a3c2d24",
-   "size": 4139231
+   "path": "assets/index-Chx2GVpu.js",
+   "sha256": "4cedcb6bf4b61d13d8288222e9fc7c6d7b043f89e9229fcd5ccfa55816de73b1",
+   "size": 4140863
   },
   {
    "path": "assets/jszip.min-skSgBP5G.js",
@@ -113,8 +113,8 @@
    "size": 3080949
   },
   {
-   "path": "assets/module-CPAzPNIc.js",
-   "sha256": "6992a14620673a41359a1245c4b0c1885d2d9a3fffa56f28ab75052fc6558904",
+   "path": "assets/module-B6Nb3e1h.js",
+   "sha256": "f6845522aea77d692f8cd3c6fa4a3cca02a1b1068f41db8f0b99da1a83f91e62",
    "size": 21797
   },
   {
@@ -189,8 +189,13 @@
   },
   {
    "path": "build.json",
-   "sha256": "8a8f453ad13ed445851920004f23358273b8b3d2becd65cf6cde39d3583100ac",
+   "sha256": "45440c736cd35118ef866505e802f309b2618194b79e34a85dde67d5743422b5",
    "size": 27
+  },
+  {
+   "path": "coi-serviceworker.js",
+   "sha256": "e97bbac6017322d48aa54a5bc7ce473c725a4b7376ff245002e0ba71c3dcdd7e",
+   "size": 6028
   },
   {
    "path": "favicon.ico",
@@ -224,13 +229,13 @@
   },
   {
    "path": "index.html",
-   "sha256": "43b9d13223840a716e2491cda7eb1d640ac47511225d9f6b0224a07bd49ee502",
-   "size": 1085
+   "sha256": "1032d8373d1fc0bd158f3f3dc0588f84d2e357bbfee535232e2711fd6d5030b0",
+   "size": 1626
   },
   {
    "path": "manifest.webmanifest",
-   "sha256": "86deeda8aa195c65534c7db936114d139eacb3e17e179b8da8f3764307afbf73",
-   "size": 763
+   "sha256": "f9977f3ef3fe73b7974ee4e79ea701d41a8ab29781604420009dcf6b973e2df7",
+   "size": 757
   },
   {
    "path": "notice.md",
