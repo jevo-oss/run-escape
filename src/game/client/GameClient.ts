@@ -201,8 +201,11 @@ import { DamageMeter } from "./DamageMeter";
 import {
     DisplaySettings,
     FrameRate,
+    GameSpeed,
+    formatGameSpeed,
     frameCap,
     loadDisplaySettings,
+    nextGameSpeed,
     saveDisplaySettings,
 } from "./DisplaySettings";
 import {
@@ -2372,6 +2375,24 @@ export class GameClient implements GameFrameHandler {
         this.setDisplay({ frameRate });
     }
 
+    // A solo run's simulation speed. Co-op ignores this and stays at 1x, so
+    // everyone stays in step.
+    setGameSpeed(gameSpeed: GameSpeed): void {
+        if (this.coopRun) {
+            return;
+        }
+        this.setDisplay({ gameSpeed });
+    }
+
+    cycleGameSpeed(): void {
+        if (this.coopRun) {
+            return;
+        }
+        const gameSpeed = nextGameSpeed(this.display.gameSpeed);
+        this.setDisplay({ gameSpeed });
+        this.store.toast(t("toast.game_speed", { speed: formatGameSpeed(gameSpeed) }), 2000);
+    }
+
     // The phone HUD's zoom slider: 0 is as far out as the wheel goes, 100 as close in
     setCameraZoom(zoom: number): void {
         if (this.sim) {
@@ -4088,14 +4109,16 @@ export class GameClient implements GameFrameHandler {
             (sim.state === "playing" || sim.runOver)
         ) {
             const wasOver = sim.runOver;
+            const speed = this.display.gameSpeed;
             this.accumulator = Math.min(
-                this.accumulator + deltaTimeMs,
-                TICK_MS * MAX_TICKS_PER_FRAME,
+                this.accumulator + deltaTimeMs * speed,
+                TICK_MS * MAX_TICKS_PER_FRAME * speed,
             );
             let steps = 0;
+            const maxSteps = Math.ceil(SOLO_TICKS_PER_FRAME * speed);
             while (
                 this.accumulator >= TICK_MS &&
-                steps < SOLO_TICKS_PER_FRAME &&
+                steps < maxSteps &&
                 (sim.state === "playing" || sim.runOver)
             ) {
                 steps++;

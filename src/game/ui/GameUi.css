@@ -2034,6 +2034,18 @@
     text-shadow: 2px 2px 0 #000;
 }
 
+/* Solo run speed, in the right-hand column with Zoom; a phone's layout puts it by the timer */
+.ui-run-speed {
+    min-width: 44px;
+    padding: 3px 8px;
+    text-align: center;
+}
+
+.ui-run-speed:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
 /* The quest tracker, at the bottom of the right-hand column: names coloured
    like the quest tab, with how far each has got */
 .ui-quest-tracker {

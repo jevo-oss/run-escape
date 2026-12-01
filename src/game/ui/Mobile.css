@@ -1183,6 +1183,17 @@
         align-items: center;
     }
 
+    /* Just left of Zoom, still beside the timer */
+    .ui-run-speed {
+        position: absolute;
+        left: calc(50% + 25vw - 130px - 52px);
+        top: 1px;
+        width: 48px;
+        min-width: 0;
+        padding: 0;
+        line-height: 18px;
+    }
+
     .ui-mobile-zoom-toggle {
         width: 100%;
         padding: 0;

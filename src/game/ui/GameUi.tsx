@@ -21,7 +21,7 @@ import { EquipSlot } from "../../rs/model/player/PlayerModelLoader";
 import { isCoarsePointer } from "../../util/DeviceUtil";
 import { describeBlessed } from "../client/BlessingViews";
 import { cloudKeepsCopy } from "../client/CloudSave";
-import { FRAME_RATES, FrameRate } from "../client/DisplaySettings";
+import { FRAME_RATES, FrameRate, GAME_SPEEDS, formatGameSpeed } from "../client/DisplaySettings";
 import type { GameClient } from "../client/GameClient";
 import { padLabel } from "../client/GamePad";
 import {
@@ -734,6 +734,34 @@ function AutoEquipSetting({ ui, client }: ScreenProps): JSX.Element {
                 label={t("settings.auto_equip.name")}
                 onToggle={() => client.toggleAutoEquip()}
             />
+        </Setting>
+    );
+}
+
+function GameSpeedSetting({ ui, client }: ScreenProps): JSX.Element {
+    const coop = ui.party.length > 0;
+    return (
+        <Setting
+            name={t("settings.game_speed.name")}
+            text={coop ? t("settings.game_speed.desc_coop") : t("settings.game_speed.desc")}
+        >
+            {GAME_SPEEDS.map((speed) => (
+                <button
+                    key={speed}
+                    className={
+                        "ui-button ui-button-small ui-frame-rate" +
+                        (ui.display.gameSpeed === speed ? " ui-frame-rate-on" : "")
+                    }
+                    aria-pressed={ui.display.gameSpeed === speed}
+                    disabled={coop}
+                    onClick={(e) => {
+                        client.setGameSpeed(speed);
+                        releaseFocus(e);
+                    }}
+                >
+                    {formatGameSpeed(speed)}
+                </button>
+            ))}
         </Setting>
     );
 }
@@ -4017,7 +4045,8 @@ const Hud = memo(function Hud({
                     {/* The dev server's testing buttons: a build drops them whole */}
                     {import.meta.env.DEV && <DevGodButton client={client} />}
                     {import.meta.env.DEV && <DevWardensButton client={client} />}
-                    {/* With the column's other toggles; a phone's layout puts it by the timer */}
+                    {/* Speed then zoom, as a cluster; a phone's layout puts both by the timer */}
+                    {!explore && <GameSpeedButton client={client} />}
                     {isCoarsePointer && <CameraZoomSlider client={client} disabled={disabled} />}
                     {!explore && (
                         <>
@@ -4068,6 +4097,30 @@ function XpBar({ level, client }: { level: number; client: GameClient }): JSX.El
 function RunTimer({ client }: { client: GameClient }): JSX.Element {
     const seconds = useHudNumber(client, (n) => n.seconds) ?? 0;
     return <div className="ui-timer">{formatTime(seconds)}</div>;
+}
+
+// A solo run's simulation speed, cycled 1x / 1.5x / 2x / 3x. Co-op stays at 1x.
+function GameSpeedButton({ client }: { client: GameClient }): JSX.Element {
+    const speed = useSyncExternalStore(
+        client.store.subscribe,
+        () => client.store.getSnapshot().display.gameSpeed,
+    );
+    const coop = useSyncExternalStore(
+        client.store.subscribe,
+        () => client.store.getSnapshot().party.length > 0,
+    );
+    return (
+        <button
+            className="ui-dps ui-run-speed"
+            type="button"
+            aria-label={t("ui.hud.speed")}
+            title={coop ? t("ui.hud.speed_coop") : t("ui.hud.speed_tooltip")}
+            disabled={coop}
+            onClick={() => client.cycleGameSpeed()}
+        >
+            <span className="ui-dps-label">{formatGameSpeed(speed)}</span>
+        </button>
+    );
 }
 
 // A touch screen's zoom (a mouse has its wheel), behind a toggle
@@ -5505,6 +5558,7 @@ function PauseSettings({ ui, client }: ScreenProps): JSX.Element {
                     title={t("settings.group.run")}
                 >
                     <AutoPauseSetting ui={ui} client={client} />
+                    <GameSpeedSetting ui={ui} client={client} />
                     <AutoAlchSetting ui={ui} client={client} />
                     <AutoEquipSetting ui={ui} client={client} />
                     <PuzzleHelperSetting ui={ui} client={client} />

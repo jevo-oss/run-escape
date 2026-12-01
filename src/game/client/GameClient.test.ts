@@ -964,6 +964,48 @@ describe("the frame rate setting", () => {
     });
 });
 
+describe("the game speed setting", () => {
+    test("is 1x for settings saved before it, and keeps a chosen speed", () => {
+        const stored = new Map<string, string>();
+        vi.stubGlobal("window", {
+            matchMedia: () => ({ matches: false }),
+            localStorage: {
+                getItem: (key: string) => stored.get(key) ?? null,
+                setItem: (key: string, value: string) => stored.set(key, value),
+            },
+        });
+        expect(loadDisplaySettings().gameSpeed).toBe(1);
+        stored.set("rune-survivors-display", JSON.stringify({ menuSpin: false }));
+        expect(loadDisplaySettings().gameSpeed).toBe(1);
+        stored.set("rune-survivors-display", JSON.stringify({ gameSpeed: 4 }));
+        expect(loadDisplaySettings().gameSpeed).toBe(1);
+        saveDisplaySettings({ ...loadDisplaySettings(), gameSpeed: 1.5 });
+        expect(loadDisplaySettings().gameSpeed).toBe(1.5);
+        vi.unstubAllGlobals();
+    });
+
+    test("cycles 1x, 1.5x, 2x and 3x, and does nothing in co-op", () => {
+        vi.stubGlobal("window", { localStorage: { setItem() {}, getItem: () => null } });
+        const sim = createSim();
+        const { client, store } = createClient(sim, false);
+        client.cycleGameSpeed();
+        expect(store.getSnapshot().display.gameSpeed).toBe(1.5);
+        expect(store.getSnapshot().toasts[0].text).toBe("Game speed 1.5x");
+        client.cycleGameSpeed();
+        expect(store.getSnapshot().display.gameSpeed).toBe(2);
+        client.cycleGameSpeed();
+        expect(store.getSnapshot().display.gameSpeed).toBe(3);
+        client.cycleGameSpeed();
+        expect(store.getSnapshot().display.gameSpeed).toBe(1);
+        Object.assign(client, { coopRun: {} });
+        client.cycleGameSpeed();
+        expect(store.getSnapshot().display.gameSpeed).toBe(1);
+        client.setGameSpeed(3);
+        expect(store.getSnapshot().display.gameSpeed).toBe(1);
+        vi.unstubAllGlobals();
+    });
+});
+
 describe("the frame cap", () => {
     const stopped = (client: GameClient) =>
         (client as unknown as { isStoppedBehindMenu(): boolean }).isStoppedBehindMenu.call(client);

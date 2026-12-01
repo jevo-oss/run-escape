@@ -37,11 +37,26 @@ export type DisplaySettings = {
     runStats: boolean;
     // Frames a second at most (frameCap)
     frameRate: FrameRate;
+    // How fast a solo run's simulation plays (GameClient.update). Co-op stays at 1x.
+    gameSpeed: GameSpeed;
 };
 
 // auto: 60 on a touch screen, every frame the screen shows otherwise
 export const FRAME_RATES = ["auto", "30", "60", "unlimited"] as const;
 export type FrameRate = (typeof FRAME_RATES)[number];
+
+// A solo run's simulation speed, cycled from the HUD button beside Zoom
+export const GAME_SPEEDS = [1, 1.5, 2, 3] as const;
+export type GameSpeed = (typeof GAME_SPEEDS)[number];
+
+export function formatGameSpeed(speed: GameSpeed): string {
+    return `${speed}x`;
+}
+
+export function nextGameSpeed(speed: GameSpeed): GameSpeed {
+    const index = GAME_SPEEDS.indexOf(speed);
+    return GAME_SPEEDS[(index < 0 ? 0 : index + 1) % GAME_SPEEDS.length];
+}
 
 // The title screen and a solo run stopped for a menu: only the scenery moves
 export const MENU_FPS = 30;
@@ -86,6 +101,7 @@ export function getDefaultDisplaySettings(): DisplaySettings {
         coopChat: "all",
         runStats: true,
         frameRate: "auto",
+        gameSpeed: 1,
     };
 }
 
@@ -143,6 +159,9 @@ export function loadDisplaySettings(): DisplaySettings {
             // Saved before there was a choice: auto
             if (FRAME_RATES.includes(data.frameRate)) {
                 settings.frameRate = data.frameRate;
+            }
+            if (GAME_SPEEDS.includes(data.gameSpeed)) {
+                settings.gameSpeed = data.gameSpeed;
             }
         }
     } catch (e) {}

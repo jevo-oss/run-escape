@@ -504,6 +504,7 @@
     "toast.task_done": "Task done: {task}! {reward}",
     "toast.quest_complete": "Quest complete: {name}! {coins} coins are yours after this run.",
     "toast.decided_for_you": "Everyone was waiting, so that was decided for you.",
+    "toast.game_speed": "Game speed {speed}",
     "toast.out_of_step": "Integrity check failed: your game and the host's stopped matching, so your run ended.",
     "coop.run_stuck": "Something went wrong in the run, so it ended.",
     "coop.run_cant_catch_up": "Your connection dropped for too long to catch up, so your run ended.",

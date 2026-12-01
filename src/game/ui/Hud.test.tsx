@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
+import { formatGameSpeed, nextGameSpeed } from "../client/DisplaySettings";
 import type { GameClient } from "../client/GameClient";
 import {
     ChestView,
@@ -236,6 +237,58 @@ describe("the run's HUD", () => {
         act(() => store.set({ overlay: "paused" }));
         expect(screen.getByRole("slider", { name: "Camera zoom" })).toBeDisabled();
         expect(toggle).toBeDisabled();
+    });
+
+    test("the speed button cycles 1x, 1.5x, 2x and 3x", () => {
+        let storeRef: GameStore | undefined;
+        const cycleGameSpeed = vi.fn(() => {
+            const display = storeRef!.getSnapshot().display;
+            storeRef!.set({
+                display: { ...display, gameSpeed: nextGameSpeed(display.gameSpeed) },
+            });
+        });
+        const { store } = renderHud({ cycleGameSpeed });
+        storeRef = store;
+        const button = screen.getByRole("button", { name: "Game speed" });
+        expect(button).toHaveTextContent("1x");
+        expect(button).toBeEnabled();
+        fireEvent.click(button);
+        expect(cycleGameSpeed).toHaveBeenCalledOnce();
+        expect(button).toHaveTextContent("1.5x");
+        fireEvent.click(button);
+        expect(button).toHaveTextContent("2x");
+        fireEvent.click(button);
+        expect(button).toHaveTextContent("3x");
+        fireEvent.click(button);
+        expect(button).toHaveTextContent("1x");
+        expect(formatGameSpeed(1.5)).toBe("1.5x");
+    });
+
+    test("the speed button stays at 1x in co-op", () => {
+        const cycleGameSpeed = vi.fn();
+        const { store } = renderHud({ cycleGameSpeed });
+        act(() =>
+            store.set({
+                party: [
+                    {
+                        name: "Teammate",
+                        characterId: "warrior",
+                        hp: 25,
+                        maxHp: 25,
+                        down: false,
+                        left: false,
+                        revivable: false,
+                        reviveProgress: 0,
+                        immune: false,
+                    },
+                ],
+            }),
+        );
+        const button = screen.getByRole("button", { name: "Game speed" });
+        expect(button).toHaveTextContent("1x");
+        expect(button).toBeDisabled();
+        fireEvent.click(button);
+        expect(cycleGameSpeed).not.toHaveBeenCalled();
     });
 
     test.each([1, 2, 3])("stress-tests the mobile HUD with %i teammates", (teammateCount) => {

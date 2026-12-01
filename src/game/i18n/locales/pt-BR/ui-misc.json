@@ -236,6 +236,7 @@
   "toast.task_done": "Tarefa concluída: {task}! {reward}",
   "toast.quest_complete": "Missão concluída: {name}! {coins} moedas serão suas após esta partida.",
   "toast.decided_for_you": "Como todos estavam esperando, o jogo decidiu por você.",
+  "toast.game_speed": "Velocidade {speed}",
   "toast.out_of_step": "Falha na verificação de integridade: seu jogo e o do anfitrião deixaram de coincidir, então sua partida foi encerrada.",
   "coop.run_stuck": "Algo deu errado na partida, então ela foi encerrada.",
   "coop.run_cant_catch_up": "Sua conexão ficou fora por tempo demais para se recuperar, então sua partida foi encerrada.",

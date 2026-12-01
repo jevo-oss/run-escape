@@ -448,6 +448,7 @@
     "toast.task_done": "Úkol splněn: {task}! {reward}",
     "toast.quest_complete": "Úkol splněn: {name}! Po skončení výpravy dostanete {coins} mincí.",
     "toast.decided_for_you": "Ostatní už čekali, a tak hra vybrala odměnu za vás.",
+    "toast.game_speed": "Rychlost hry {speed}",
     "toast.out_of_step": "Vaše hra se přestala shodovat s hrou hostitele. Výprava pro vás proto skončila.",
     "coop.run_stuck": "Ve výpravě došlo k chybě a musela být ukončena.",
     "coop.run_cant_catch_up": "Spojení bylo přerušené příliš dlouho a hru už nelze dohnat. Výprava pro vás skončila.",
