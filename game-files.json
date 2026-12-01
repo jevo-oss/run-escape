@@ -1,0 +1,246 @@
+{
+ "build": "0.39.0-a4a1f612",
+ "version": "0.39.0",
+ "minLauncher": "1.0.0",
+ "minAndroid": "0.0.0",
+ "coopUrl": "",
+ "runAnalyticsUrl": "",
+ "cloudSaveUrl": "",
+ "files": [
+  {
+   "path": "assets/MapViewerApp-CQvNz_OV.css",
+   "sha256": "0c3b6373b96e25c437a9df7482d9bf0eb0913e755cfb399da143031d070c2895",
+   "size": 12988
+  },
+  {
+   "path": "assets/MapViewerApp-YNXAO5Dm.js",
+   "sha256": "c978dc14a8473262ad2e0b888544f981716662d8208760e30e7542200f4855bf",
+   "size": 404160
+  },
+  {
+   "path": "assets/RenderDataWorker-DCIJ05M-.js",
+   "sha256": "a36ebec0905d445a557f05879260614840114fba952e17357c2beb0b663c0bdc",
+   "size": 549207
+  },
+  {
+   "path": "assets/RuneScape-Bold-12-Czech-Bl-LDIM7.ttf",
+   "sha256": "8fd628d71f46e726ba6baae412f8a282e64be444db1a2df58e6744cdd799c890",
+   "size": 18160
+  },
+  {
+   "path": "assets/RuneScape-Plain-11-Czech-BB7_ClqC.ttf",
+   "sha256": "a18dc27f146565e3cbc467f937aa5b6125607badcd50254f4b6e759e0aead800",
+   "size": 17388
+  },
+  {
+   "path": "assets/RuneScape-Plain-12-BCS2sQXD.ttf",
+   "sha256": "a4bb4b07cbbad7a25d8f4b801882dcd9a01a156c8eb1c1da068d8700077ad90c",
+   "size": 17560
+  },
+  {
+   "path": "assets/_commonjs-dynamic-modules-CbecQPrW.js",
+   "sha256": "12264c7e61c31280c1a161603ab285dfbaf718eeb1f2364e50f653a49a534629",
+   "size": 302
+  },
+  {
+   "path": "assets/blade_of_forgotten_justice-Bj3dtURt.ogg",
+   "sha256": "6db1f17a12153c9ca1f1aa317d9ee24f57ca4b0a225f82678166ed92dfda9998",
+   "size": 4251289
+  },
+  {
+   "path": "assets/blood_rush-CRXBAksx.ogg",
+   "sha256": "010a4b3f5a3a9e61bf8181c40d8ac8408c5cf00695e1c7efd25e630f3303ed95",
+   "size": 3962189
+  },
+  {
+   "path": "assets/card-back-large-BVIksVsD.webp",
+   "sha256": "8f91cef9bb53a39abad56758df53b9d0c3012d061f885d6fd0bdb4c7666a60f5",
+   "size": 67952
+  },
+  {
+   "path": "assets/card-back-small-pE0Ogkj1.webp",
+   "sha256": "e78a7ba3ddbe5b67a17e5dcb3d7034329fd22f41e4cff4bc853710fb3237d793",
+   "size": 34226
+  },
+  {
+   "path": "assets/card-front-large-B1G05O1y.webp",
+   "sha256": "7a48662298576b25bf25ca65a061e1d44e3fc534fd2e30a7c06f8c528856ef0e",
+   "size": 57470
+  },
+  {
+   "path": "assets/card-front-small-DB07Qct1.webp",
+   "sha256": "fab738c7c20d2792f8906125f4fd9fdab229ce8dd1f3bcfef26f1667201691bb",
+   "size": 23790
+  },
+  {
+   "path": "assets/colossus_of_the_deep-DX4CU_wB.ogg",
+   "sha256": "8ae5ed06e23795062809de90a1b221d2dbf5082cf2a1de18b678b315696cd3e3",
+   "size": 6583197
+  },
+  {
+   "path": "assets/eye_see_you-C4LXY4sk.ogg",
+   "sha256": "3164f488472eb78d4afc90701ddf9b30e31fecbeeb3bdc158b49288d9fd36c69",
+   "size": 5868904
+  },
+  {
+   "path": "assets/forged_through_fire-M3xb9EKP.ogg",
+   "sha256": "271597966d753d2d8a3b9e1fd1c8ae065a24e3ecff264ae61c33d82c561a221d",
+   "size": 4150250
+  },
+  {
+   "path": "assets/index-BaCo3FMK.css",
+   "sha256": "8945a75bcefda05ddccb04b9923e63760444014245b327828c227894cc2b052d",
+   "size": 190487
+  },
+  {
+   "path": "assets/index-BxxWAk3n.js",
+   "sha256": "727a4f3fcf7effca2df50851895d0c205171829519414ed983c2621a4a3c2d24",
+   "size": 4139231
+  },
+  {
+   "path": "assets/jszip.min-skSgBP5G.js",
+   "sha256": "ae3e1478cec1d3f90026359ebf261b8323e74ee179eb12df207285373f740aa1",
+   "size": 97374
+  },
+  {
+   "path": "assets/lassar_silence-C1QQ-PVb.ogg",
+   "sha256": "7a32010c0132010d66c45690a054ec748e59e38fa9b8fd21aee1f41ba7392584",
+   "size": 39298
+  },
+  {
+   "path": "assets/massacre-BMJjMc7s.ogg",
+   "sha256": "b27c5c26f2caf72749ce43ef58c6cb81d21e2b2fad12e5cfa7b09cb3309b61c1",
+   "size": 3080949
+  },
+  {
+   "path": "assets/module-CPAzPNIc.js",
+   "sha256": "6992a14620673a41359a1245c4b0c1885d2d9a3fffa56f28ab75052fc6558904",
+   "size": 21797
+  },
+  {
+   "path": "assets/module-EpuiolaO.js",
+   "sha256": "e9dced8899c8bd3d38c8d596492d8f0d857e0f99952ae94ca3f0d47dd43a6042",
+   "size": 21521
+  },
+  {
+   "path": "assets/module-yzz5kVyQ.wasm",
+   "sha256": "a8a96ffc1118ed9c2adc93a8ddd4e8069c617320cd6dc141bd1029b9104265d7",
+   "size": 1048165
+  },
+  {
+   "path": "assets/npc-spawns-2004-DQEcEeb5.json",
+   "sha256": "901f91b81a74a8b9be124360feebf733a22b514fb38de8949ce8b8b90b9ff97c",
+   "size": 710684
+  },
+  {
+   "path": "assets/npc-spawns-2009-Cu_0FXgk.json",
+   "sha256": "dcc82a365c6ea41c408c9f7ac71df50f66882c181b963aa79a27bcf73e032161",
+   "size": 1055795
+  },
+  {
+   "path": "assets/npc-spawns-osrs-DpDhnyo5.json",
+   "sha256": "268fb26a7470f844339617fbfe169dbae8e809b48a4bedfcce64bf0538b48267",
+   "size": 3057254
+  },
+  {
+   "path": "assets/obj-spawns-C3HpkxgE.json",
+   "sha256": "548bac21c0d89c4cb510c2fcf7610ac420f127c701395d42445b88bfb7049783",
+   "size": 263892
+  },
+  {
+   "path": "assets/prison_break-we99ljJu.ogg",
+   "sha256": "71401698f9cb1c55891e83570cea7221c87d836c5c04f5382a1c58d7c472d277",
+   "size": 3155522
+  },
+  {
+   "path": "assets/scar_tissue-CIq-8iY2.ogg",
+   "sha256": "9408bfff95f0eea43264f7e3b7c75dbc70dfffbecd1be5d3e5c1a7ef18cf1cb2",
+   "size": 5286711
+  },
+  {
+   "path": "assets/sign_here-D4NFohgI.ogg",
+   "sha256": "fb330abcb21c2543b3e7b777c6b8b3c663e718bccd8a039ee1828306383998e4",
+   "size": 5247845
+  },
+  {
+   "path": "assets/song_of_the_silent_choir-DTUrk6im.ogg",
+   "sha256": "5018ea3241483cab8ea2215fe199c246cbff79b50b7efe52f4134155bcbf210f",
+   "size": 6742579
+  },
+  {
+   "path": "assets/strangled-BHDJeEj2.ogg",
+   "sha256": "e6df9124b5a9fbeeb466a65975ac6d14a981a365ab03ed07113cb682a5bc8070",
+   "size": 3502949
+  },
+  {
+   "path": "assets/the_bane_of_ashihama-1shhiawE.ogg",
+   "sha256": "5239363de8ef45fbb3a1858b44df2392a66383728357c763de8584d13a8b852f",
+   "size": 5185792
+  },
+  {
+   "path": "assets/the_fallen_empire-BZFqLcX-.ogg",
+   "sha256": "2123a7095a661e9553307f4986311333405e3f1952873c1c535ec1610a57c415",
+   "size": 4028507
+  },
+  {
+   "path": "assets/wasm_gzip-DhLSyScR.wasm",
+   "sha256": "fd36b1bf151e076b90d73f443276fa08abfc45ebeae14ac418160615bdaba5ab",
+   "size": 120672
+  },
+  {
+   "path": "build.json",
+   "sha256": "8a8f453ad13ed445851920004f23358273b8b3d2becd65cf6cde39d3583100ac",
+   "size": 27
+  },
+  {
+   "path": "favicon.ico",
+   "sha256": "0a95c4b9c0ec84ce95ff6f1df979d0af6b6cd5e5b1d990230042c90a7ef42fcd",
+   "size": 4286
+  },
+  {
+   "path": "favicon.png",
+   "sha256": "0364395966687005c809e24b728c00ef11d61f8ce3dc44073a8875098efba6a6",
+   "size": 1373
+  },
+  {
+   "path": "icons/apple-touch-icon.png",
+   "sha256": "fbf3cff9762923f57f8252a88a64b6eda0bc0e596b0c7f851fbad74f61ea7fc2",
+   "size": 2431
+  },
+  {
+   "path": "icons/icon-192.png",
+   "sha256": "fc51e7d86ad517317cc8173cae6293b5662857ec167913246b97b6b5663ef0c1",
+   "size": 3059
+  },
+  {
+   "path": "icons/icon-512.png",
+   "sha256": "cb9c5146d362694520e29a86a5bd8097322af5dba39a297e4df1994ca0b2b7fd",
+   "size": 10080
+  },
+  {
+   "path": "icons/icon-maskable-512.png",
+   "sha256": "8fa41bb4554620c5157c75b1fe65e14dae67f6195f511dc0b96bae342c6554be",
+   "size": 6572
+  },
+  {
+   "path": "index.html",
+   "sha256": "43b9d13223840a716e2491cda7eb1d640ac47511225d9f6b0224a07bd49ee502",
+   "size": 1085
+  },
+  {
+   "path": "manifest.webmanifest",
+   "sha256": "86deeda8aa195c65534c7db936114d139eacb3e17e179b8da8f3764307afbf73",
+   "size": 763
+  },
+  {
+   "path": "notice.md",
+   "sha256": "e5b4ce0685c8a19f8d12b31130ec01eba1058b54d215a5714f5cca4a5f148a0d",
+   "size": 497
+  },
+  {
+   "path": "robots.txt",
+   "sha256": "90d24bc3bf698ac1e173739502298ccca72adf1f564fab05f484b8c48d1cadd2",
+   "size": 67
+  }
+ ]
+}
