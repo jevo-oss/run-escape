@@ -2,6 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- GitHub Pages cannot set COOP/COEP; this service worker adds them and reloads once. -->
+    <script>
+      // Safari does not support COEP: credentialless. Wait until the worker is
+      // active before reloading, so the first load is not wasted.
+      window.coi = {
+        coepCredentialless: () => false,
+        coepDegrade: () => false,
+        doReload: () => {
+          navigator.serviceWorker.ready.then(() => window.location.reload());
+        },
+      };
+    </script>
+    <script src="/coi-serviceworker.js"></script>
     <link rel="icon" href="/favicon.ico" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
