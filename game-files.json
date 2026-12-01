@@ -1,5 +1,5 @@
 {
- "build": "0.39.0-177108f7",
+ "build": "0.39.0-50a0b2a0",
  "version": "0.39.0",
  "minLauncher": "1.0.0",
  "minAndroid": "0.0.0",
@@ -8,14 +8,14 @@
  "cloudSaveUrl": "",
  "files": [
   {
-   "path": "assets/MapViewerApp-BK4HkUsX.js",
-   "sha256": "f468543e9dab6e209b5d0742e1f7706dea647dcf1a5fc7b4524417826e527320",
-   "size": 404160
-  },
-  {
    "path": "assets/MapViewerApp-CQvNz_OV.css",
    "sha256": "0c3b6373b96e25c437a9df7482d9bf0eb0913e755cfb399da143031d070c2895",
    "size": 12988
+  },
+  {
+   "path": "assets/MapViewerApp-Da1oqbg-.js",
+   "sha256": "25966949e7c7c8b0124f2103dea6f1b8e2e96036b287d54a57c5af41b1ef55bb",
+   "size": 404160
   },
   {
    "path": "assets/RenderDataWorker-DCIJ05M-.js",
@@ -88,14 +88,14 @@
    "size": 4150250
   },
   {
-   "path": "assets/index-B8ceLNSP.css",
-   "sha256": "0ade2e2200512e05fe238de246a79e74bff293f2cd54477f05201195700264a7",
-   "size": 196387
+   "path": "assets/index-CyaiLs8O.css",
+   "sha256": "8f189765b2b7295599ff55e26b66288fb7942bbb9efdadf9d8f9b66e63cc3c6b",
+   "size": 196273
   },
   {
-   "path": "assets/index-Chx2GVpu.js",
-   "sha256": "4cedcb6bf4b61d13d8288222e9fc7c6d7b043f89e9229fcd5ccfa55816de73b1",
-   "size": 4140863
+   "path": "assets/index-alWfIoeB.js",
+   "sha256": "5e99afa1cf98b660ed841e3e61f8ed0dc269a7f3bcaeeeef9316dcd4ce9de23e",
+   "size": 4140780
   },
   {
    "path": "assets/jszip.min-skSgBP5G.js",
@@ -113,8 +113,8 @@
    "size": 3080949
   },
   {
-   "path": "assets/module-B6Nb3e1h.js",
-   "sha256": "f6845522aea77d692f8cd3c6fa4a3cca02a1b1068f41db8f0b99da1a83f91e62",
+   "path": "assets/module-Cs11UH4i.js",
+   "sha256": "3bf6bb2b919f59d17218f19753a5366688b29b805f4d61504e10c9706fa11e4a",
    "size": 21797
   },
   {
@@ -189,7 +189,7 @@
   },
   {
    "path": "build.json",
-   "sha256": "45440c736cd35118ef866505e802f309b2618194b79e34a85dde67d5743422b5",
+   "sha256": "cb61b39365e94072c781e7f8f9eee331e3ab0e220fbd58c899233b3653532388",
    "size": 27
   },
   {
@@ -229,7 +229,7 @@
   },
   {
    "path": "index.html",
-   "sha256": "1032d8373d1fc0bd158f3f3dc0588f84d2e357bbfee535232e2711fd6d5030b0",
+   "sha256": "8a5f1d83564fe5b093c5e585800345da6014c653210c5370375fa84eac436acf",
    "size": 1626
   },
   {
