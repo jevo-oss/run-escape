@@ -8,12 +8,17 @@ import { FLOOR_SKINS } from "./floorSkins";
 import {
     ANCHOR_ICON,
     ANCHOR_LOC,
+    ANCHOR_SEQ,
+    ARTEFACT_ICONS,
+    ARTEFACT_LOCS,
     OCELLUS_ID,
     OCELLUS_NPCS,
     OCELLUS_SEQS,
+    OCELLUS_SOUNDS,
     OCELLUS_SPOTS,
 } from "./ocellus";
 import type {
+    ArenaArtefactDef,
     ArenaFeatures,
     BossAttackDef,
     EnemyDef,
@@ -26,9 +31,9 @@ import type {
 import { createWardensFloor } from "./wardensFloor";
 
 // The Archive's Heart as the game plays it (scaperune/maps/archiveHeart.ts is how it's built):
-// its floor, its lights, what the fight reads off it, Ocellus and the Anchor. The design is
-// docs/design/ocellus.md. Built so far (its section 13, steps 1 to 8): the arena, the Anchor, and
-// all four of his phases; the islands' artefacts, music by phase and the lower Archive are to come.
+// its floor and the lower Archive under it, its lights, what the fight reads off it (the gates and
+// the islands' artefacts), Ocellus's four phases, hard mode's Augmenter, and the Anchor. The design
+// and how each step was built: docs/design/ocellus.md.
 //
 // Kept apart from content/ocellus.ts, which is ids alone and is read by weapons.ts and
 // characters.ts: this reads the map, and the map reads the content.
@@ -97,11 +102,79 @@ export const ARCHIVE_PORTALS: NonNullable<ArenaFeatures["gates"]> = ARCHIVE_GATE
     };
 });
 
+// The islands' artefacts (the design's 8), one on each island's middle tile, its stand turned
+// to face the island's gate: walked onto, its boon is yours for the rest of the fight; an island
+// he takes first takes its artefact with it, healing him 3% (never past his phase's top)
+const ARTEFACT_REACH = 0.9;
+const artefactAt = (corner: ArchiveCorner) => {
+    const island = ARCHIVE_HEART.islands[corner];
+    return worldMiddle({ x: (island.x0 + island.x1) >> 1, y: (island.y0 + island.y1) >> 1 });
+};
+export const OCELLUS_ARTEFACTS: ArenaArtefactDef[] = [
+    {
+        id: "lantern",
+        name: "Lantern",
+        description:
+            "Its light on the void: every warning of his lasts a quarter of a second longer.",
+        locId: ARTEFACT_LOCS.lantern,
+        iconObjId: ARTEFACT_ICONS.lantern,
+        ...artefactAt("se"),
+        group: "island_se",
+        reach: ARTEFACT_REACH,
+        rotation: 1,
+        boon: { kind: "warn", seconds: 0.25 },
+    },
+    {
+        id: "mask",
+        name: "Mask",
+        description: "The next hit that would kill you leaves you at 1 hitpoint, once.",
+        locId: ARTEFACT_LOCS.mask,
+        iconObjId: ARTEFACT_ICONS.mask,
+        ...artefactAt("sw"),
+        group: "island_sw",
+        reach: ARTEFACT_REACH,
+        rotation: 3,
+        boon: { kind: "spare" },
+    },
+    {
+        id: "fresnel_casing",
+        name: "Fresnel casing",
+        description: "Your next ten bolts hit three times as hard.",
+        locId: ARTEFACT_LOCS.fresnelCasing,
+        iconObjId: ARTEFACT_ICONS.fresnelCasing,
+        ...artefactAt("nw"),
+        group: "island_nw",
+        reach: ARTEFACT_REACH,
+        rotation: 3,
+        boon: { kind: "shots", count: 10, times: 3 },
+    },
+    {
+        id: "chainlinks",
+        name: "Chainlinks",
+        description: "The Anchor's chain reaches 2 tiles further, and binds him a second longer.",
+        locId: ARTEFACT_LOCS.chainlinks,
+        iconObjId: ARTEFACT_ICONS.chainlinks,
+        ...artefactAt("ne"),
+        group: "island_ne",
+        reach: ARTEFACT_REACH,
+        rotation: 1,
+        boon: { kind: "chain", reach: 2, stun: 1 },
+    },
+];
+
 // What the fight reads off it (BossIntroDef.atMiddle rises at the Heart, and the Blade stands
-// there in phase 2), and the gates
+// there in phase 2), the gates, and the islands' artefacts (none on hard mode: he's read the
+// islands before you came)
 export const ARCHIVE_HEART_FEATURES: ArenaFeatures = {
     rise: ARCHIVE_HEART_MIDDLE,
     gates: ARCHIVE_PORTALS,
+    artefacts: {
+        list: OCELLUS_ARTEFACTS,
+        heal: 0.03,
+        shout: "The Archive is mine to read.",
+        // The soul fragment's going back into you: Guthix's green, taken in
+        takenSpotAnim: OCELLUS_SPOTS.soulRegain,
+    },
 };
 
 // Seconds a tile his earth lands on shakes before it falls
@@ -186,6 +259,11 @@ const TILES: FloorTileRuleDef[] = [
     { where: chars(ARCHIVE_CHARS.bridge), skin: SKIN.bridge, group: "bridge", rebuild: 0 },
 ];
 
+// The lower Archive (FloorDef.below): the roots of Guthix (ROOT_GUTHIXIAN01_LARGE01, 02, 300
+// triangles each) and the fallen shelves (SHELF_ARCHIVE01_FALLEN01, 778): the shelves stood up
+// are 1.9k, too many to scatter on a phone
+const LOWER_ARCHIVE = { root: [62769, 62770], fallen: 62781 };
+
 // The void's purple, from under the floor (the light in its seams as a tile's warned, far below)
 const VOID_LIGHT = 0x8a4dff;
 
@@ -204,9 +282,17 @@ export const ARCHIVE_HEART_FLOOR: FloorDef = (() => {
         tiles: TILES,
         seed: 6120,
         glow: VOID_LIGHT,
-        // Nothing under it yet: the lower Archive under the floor is a later step (the design's
-        // 11.12): through a hole, the pit's dark
+        // The lower Archive far down through the holes (the design's 11.12): the roots of Guthix
+        // and fallen shelves, dim in the void's purple, one to every 5 by 5 of floor and only
+        // near a hole, so whole the floor costs nothing (no pillars or wall: under is the
+        // Wardens')
         under: undefined,
+        below: {
+            locs: [LOWER_ARCHIVE.root[0], LOWER_ARCHIVE.root[1], LOWER_ARCHIVE.fallen],
+            every: 5,
+            depth: [3, 6],
+            tint: 0x7a5aa8,
+        },
         // A tile his earth cracks shakes 3 s before it goes (a cracked one, half that), and falls
         // back into place 10 s after
         drop: { ...wardens.drop, warn: EARTH_FALL },
@@ -308,7 +394,8 @@ const WATER: BossAttackDef = {
     seq: OCELLUS_SEQS.projectile,
     windupSpotAnim: OCELLUS_SPOTS.waterCast,
     spotAnim: OCELLUS_SPOTS.water,
-    projectileScale: 2,
+    // Three times its size: twice was still a speck from the game's camera
+    projectileScale: 3,
     impactSpotAnim: OCELLUS_SPOTS.waterImpact,
     speed: 16,
     radius: 0.4,
@@ -330,6 +417,7 @@ const KEEPERS_STEP: BossAttackDef = {
     weight: 1.5,
     phases: [1, 2],
     seq: OCELLUS_SEQS.teleportOut,
+    windupSound: OCELLUS_SOUNDS.teleport,
     castSpotAnim: OCELLUS_SPOTS.teleportOut,
     impactSpotAnim: OCELLUS_SPOTS.teleportIn,
     rim: { distance: RIM, near: 6, far: 13, arriveSeq: OCELLUS_SEQS.teleportIn },
@@ -354,6 +442,8 @@ const RENDING_CHARGE: BossAttackDef = {
     whileHp: { above: 0.85 },
     seq: OCELLUS_SEQS.charge,
     windupSpotAnim: OCELLUS_SPOTS.charge,
+    windupSound: OCELLUS_SOUNDS.charge,
+    sound: OCELLUS_SOUNDS.chargeLands,
     message: "Stand between the spokes, three tiles or more from him!",
     ground: {
         ...SPOKES,
@@ -553,6 +643,7 @@ const SHADOW_SLASH: BossAttackDef = {
     weight: 4,
     phases: [3],
     seq: OCELLUS_SEQS.slash,
+    sound: OCELLUS_SOUNDS.slash,
     strikeAt: 0.4,
     radius: 3.2,
     cone: (100 * Math.PI) / 180,
@@ -583,6 +674,7 @@ const CLEAVE: BossAttackDef = {
     weight: 2.5,
     phases: [3],
     seq: OCELLUS_SEQS.superiorSlash,
+    sound: OCELLUS_SOUNDS.cleave,
     strikeAt: 0.5,
     line: { width: 2, length: 9 },
     shatters: "stones",
@@ -635,6 +727,8 @@ const UNLEASH: BossAttackDef = {
     whileHp: { below: 0.42 },
     seq: OCELLUS_SEQS.unleashIn,
     windupSpotAnim: OCELLUS_SPOTS.unleash,
+    windupSound: OCELLUS_SOUNDS.unleash,
+    sound: OCELLUS_SOUNDS.unleashLands,
     ground: { spots: [], radius: 0 },
     unleash: {
         groups: QUADRANTS,
@@ -715,6 +809,20 @@ const VOID_SIPHON: BossAttackDef = {
     message: "A Void Siphon heals him: stand in its beam, or shoot it!",
 };
 
+// Hard mode's own (the design's 9): the Void Augmenter, thrown as the others are; while it's up
+// his attacks come 15% quicker. Shoot it down.
+const VOID_AUGMENTER: BossAttackDef = {
+    ...VOID_ENTITY,
+    name: "Void Augmenter",
+    hard: true,
+    summon: {
+        enemyId: "ocellus_void_augmenter",
+        count: 1,
+        thrown: { seconds: 1, onGroups: QUADRANTS },
+    },
+    message: "A Void Augmenter quickens him: shoot it down!",
+};
+
 // ---- Phase 4: Ascension (the design's 7.4) ----
 //
 // "Run." Everything but the Heart and the rings round it falls from the rim in, and he rises
@@ -740,6 +848,7 @@ const VOID_CHAINS: BossAttackDef = {
     phases: [4],
     seq: OCELLUS_SEQS.unboundIdleHigh,
     chain: { times: 5, windup: 1.2 },
+    sound: OCELLUS_SOUNDS.chainCrash,
     // and the Beam straight after the last crash: two things to read at once
     follow: { attack: "The Beam", delay: 0.2 },
     impactSpotAnim: OCELLUS_SPOTS.chainCrash,
@@ -766,6 +875,7 @@ const THE_BEAM: BossAttackDef = {
     seq: OCELLUS_SEQS.unboundProjectile,
     windupSpotAnim: OCELLUS_SPOTS.magicCast,
     line: { width: 2, length: 16 },
+    sound: OCELLUS_SOUNDS.beam,
     impact: {
         trail: { spotAnim: OCELLUS_SPOTS.magicImpact, fit: 0.8 },
         shake: 0.3,
@@ -791,6 +901,7 @@ const ATTACKS: BossAttackDef[] = [
     SOUL_SIPHON,
     VOID_RIFT,
     VOID_SIPHON,
+    VOID_AUGMENTER,
     VOID_CHAINS,
     THE_BEAM,
 ];
@@ -807,6 +918,9 @@ export const OCELLUS_ANCHOR: FightAbilityDef = {
     openReach: 5,
     cooldown: 10,
     iconObjId: ANCHOR_ICON,
+    // Bent down to set it in the floor (the bury's), with his expend's crash as it lands
+    playerSeq: ANCHOR_SEQ,
+    sound: OCELLUS_SOUNDS.anchor,
     guide: true,
     guideText: [
         "The Anchor holds the floor round it, and binds Ocellus if he's close.",
@@ -906,7 +1020,7 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
         xp: 0,
         knockbackResist: 1,
         solid: true,
-        sounds: { attack: -1, hit: -1, death: -1 },
+        sounds: { attack: -1, hit: -1, death: OCELLUS_SOUNDS.death },
         spawnMessage: "Ocellus awaits.",
         boss: {
             attackInterval: 1.2,
@@ -944,6 +1058,8 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                 seconds: 5,
                 riseAt: 0.2,
                 seq: OCELLUS_SEQS.transformation,
+                // A Hooded Figure on the Heart (16672: his own model), until he changes
+                before: { title: "Hooded Figure", until: 2.4 },
                 title: "Ocellus",
                 subtitle: "The Archive's Heart",
                 distance: OCELLUS_START_DISTANCE,
@@ -985,6 +1101,7 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                             seconds: 3.6,
                             seq: OCELLUS_SEQS.reachingTransform,
                             shout: "The Blade is mine to take!",
+                            sound: OCELLUS_SOUNDS.reach,
                             spotAnim: OCELLUS_SPOTS.reachTransform,
                             impact: { shake: 0.4 },
                         },
@@ -1003,6 +1120,10 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                         until: 0.14,
                         status: "Unbound",
                         tempo: UNBOUND_TEMPO,
+                        // Ascension from here, as in OSRS: he takes up the Blade
+                        music: "Ascension",
+                        // The room darker as the floor goes (the void's light from the holes)
+                        light: 0.62,
                         walk: UNBOUND_WALK,
                         look: {
                             variant: 2,
@@ -1015,6 +1136,7 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                             form: 4.6,
                             formSeq: OCELLUS_SEQS.unboundTransform,
                             shout: "At last, it answers me!",
+                            sound: OCELLUS_SOUNDS.arm,
                             spotAnim: OCELLUS_SPOTS.armGlow,
                             impact: { shake: 0.5 },
                             floor: [{ kind: "drop", group: "seams", forever: true, delay: 1.6 }],
@@ -1028,12 +1150,14 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                     {
                         status: "Ascension",
                         tempo: 0.8,
+                        light: 0.5,
                         walk: 0,
                         look: { variant: 2, idleSeq: OCELLUS_SEQS.unboundIdleHigh },
                         threshold: {
                             seconds: 4.5,
                             seq: OCELLUS_SEQS.unleashIn,
                             shout: "Run.",
+                            sound: OCELLUS_SOUNDS.unleash,
                             spotAnim: OCELLUS_SPOTS.unleash,
                             impact: { shake: 0.7 },
                         },
@@ -1044,6 +1168,8 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                             obliterate: 5,
                             keepLost: QUADRANTS,
                             cause: "ascension",
+                            // A ring every 10 s on hard mode
+                            hardEvery: 10,
                             spotAnim: OCELLUS_SPOTS.debris,
                             message: "The Heart's going! Drag him down!",
                         },
@@ -1148,6 +1274,29 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
         spawnSpotAnim: OCELLUS_SPOTS.voidImpact,
         siphons: { heal: 20, width: 1.2, playerHeal: 1, spotAnim: OCELLUS_SPOTS.voidHeal },
         // Gone by itself 16 s after it lands (a burst of nothing)
+        bursts: { shootable: true, fuse: 17, damage: 0, radius: 0 },
+    },
+    // Hard mode's Void Augmenter (16680): while it's up his attacks come 15% quicker; gone by
+    // itself 16 s after it lands
+    {
+        id: "ocellus_void_augmenter",
+        name: "Void Augmenter",
+        npcId: OCELLUS_NPCS.voidAugmenter,
+        idleSeq: OCELLUS_SEQS.voidAugmenterIdle,
+        walkSeq: OCELLUS_SEQS.voidAugmenterIdle,
+        attackSeq: -1,
+        deathSeq: -1,
+        hp: 80,
+        damage: 0,
+        speed: 0,
+        radius: 0.6,
+        xp: 0,
+        knockbackResist: 1,
+        stationary: true,
+        healthBar: true,
+        sounds: { attack: -1, hit: -1, death: -1 },
+        spawnSpotAnim: OCELLUS_SPOTS.voidImpact,
+        quickens: 0.85,
         bursts: { shootable: true, fuse: 17, damage: 0, radius: 0 },
     },
 ];

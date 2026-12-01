@@ -870,8 +870,11 @@ export const MAPS: MapDef[] = [
             weaponLevel: 5,
             solo: true,
             ability: OCELLUS_ANCHOR,
+            // The crossbows as the fight was tuned to them: they hit twice this in other runs,
+            // where they're its reward
+            weaponDamage: 0.5,
         },
-        // Ascension takes over from phase 3 once music by phase is built (the design's 11.11)
+        // Ascension takes over from phase 3 (BossPhasesDef music, content/archiveHeart.ts)
         music: "Artifacts of Old",
     },
     // A quest in four parts after the desert, which opens the Tombs of Amascut

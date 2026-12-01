@@ -20,7 +20,9 @@ import {
     ASCENSION_CROSSBOWS_ID,
     OCELLUS_ID,
 } from "../content/ocellus";
+import { PET_BY_ID } from "../content/pets";
 import { getPlayerStance } from "../content/stances";
+import { TROPHY_BY_ID } from "../content/trophies";
 import { BossAttackDef, emptyStats } from "../content/types";
 import { getWeapon } from "../content/weapons";
 import { getCollisionFlags } from "../scaperune/collision";
@@ -81,9 +83,10 @@ const ROWS = (() => {
     return rows;
 })();
 
-function createSim(seed = 1): Sim {
+function createSim(seed = 1, hard = false): Sim {
     const map = getMap(OCELLUS_ID);
     return new Sim({
+        hard,
         grid: makeGrid(ROWS, O.x, O.y),
         mapId: OCELLUS_ID,
         characterId: ARCHIVIST_ID,
@@ -109,6 +112,7 @@ describe("the map", () => {
             weaponLevel: 5,
             solo: true,
             ability: OCELLUS_ANCHOR,
+            weaponDamage: 0.5,
         });
         expect(isMapUnlocked(createSave(), OCELLUS_ID)).toBe(true);
         expect(isCoopMap(map)).toBe(false);
@@ -122,8 +126,14 @@ describe("the map", () => {
         expect(getWeapon(ASCENSION_CROSSBOWS_ID).levels).toHaveLength(5);
     });
 
-    test("plays Artifacts of Old, and has Ascension ready for phase 3", () => {
+    test("plays Artifacts of Old, and Ascension from phase 3", () => {
         expect(getMap(OCELLUS_ID).music).toBe("Artifacts of Old");
+        expect(ocellus().boss!.phases!.phases.map((p) => p.music)).toEqual([
+            undefined,
+            undefined,
+            "Ascension",
+            undefined,
+        ]);
         expect(existsSync("src/media/music/artifacts_of_old.ogg")).toBe(true);
         expect(existsSync("src/media/music/ascension.ogg")).toBe(true);
     });
@@ -159,9 +169,14 @@ describe("the Archivist", () => {
         expect(createSave().unlockedCharacters).not.toContain(ARCHIVIST_ID);
     });
 
-    test("holds the crossbows as a pair, never offered on a level up", () => {
+    test("holds the crossbows as a pair, his reward for other runs, at half their damage here", () => {
         const weapon = getWeapon(ASCENSION_CROSSBOWS_ID);
-        expect(weapon.pickOnly).toBe(true);
+        expect(weapon.pickOnly).toBeUndefined();
+        expect(weapon.unlock).toEqual({ kind: "killBoss", mapId: OCELLUS_ID, enemyId: OCELLUS_ID });
+        // As the fight was tuned: 23 a bolt at their top
+        expect(weapon.levels[4].damage * getMap(OCELLUS_ID).fight!.weaponDamage!).toBe(23);
+        const sim = createSim();
+        expect(sim["weaponDamageMultipliers"][`weapon:${ASCENSION_CROSSBOWS_ID}`]).toBe(0.5);
         expect(weapon.levels.every((l) => l.objId === ASCENSION_CROSSBOWS.objId)).toBe(true);
         expect(weapon.levels.every((l) => l.projectileObjId === ASCENSION_CROSSBOWS.boltItem)).toBe(
             true,
@@ -955,8 +970,12 @@ describe("Ocellus, phase 2", () => {
         expect(sim.boltsThroughRifts).toBeGreaterThanOrEqual(2);
         expect(hits.length).toBeGreaterThanOrEqual(2);
         // Half as much again as a bolt straight at him (23, give or take its 15%)
-        const bolt = getWeapon(ASCENSION_CROSSBOWS_ID).levels[4].damage;
-        for (const hit of hits) {
+        const bolt =
+            getWeapon(ASCENSION_CROSSBOWS_ID).levels[4].damage *
+            getMap(OCELLUS_ID).fight!.weaponDamage!;
+        // (the bolts out of the rift: one fired before it's stood in front of can go straight)
+        const through = [...hits].sort((a, b) => b - a).slice(0, sim.boltsThroughRifts);
+        for (const hit of through) {
             expect(hit).toBeGreaterThanOrEqual(Math.floor(bolt * 1.5 * 0.85));
         }
     });
@@ -1111,6 +1130,179 @@ describe("Ocellus, phase 2", () => {
     });
 });
 
+// ---- The islands' artefacts ----
+
+// Through a gate to an artefact's island and onto it, in phase 2
+function takeArtefact(sim: Sim, id: string): void {
+    const artefact = sim.artefacts.find((a) => a.def.id === id)!;
+    place(sim, artefact.def.x, artefact.def.y);
+    run(sim, 0.04);
+    expect(artefact.state).toBe("taken");
+}
+
+describe("the islands' artefacts", () => {
+    test("four, one on the middle of each island; none on hard mode", () => {
+        const sim = createSim();
+        expect(sim.artefacts.map((a) => [a.def.id, a.def.locId, a.state])).toEqual([
+            ["lantern", 62969, "standing"],
+            ["mask", 62967, "standing"],
+            ["fresnel_casing", 62964, "standing"],
+            ["chainlinks", 62965, "standing"],
+        ]);
+        const floor = sim.floor!;
+        for (const { def } of sim.artefacts) {
+            const i = floor.index(Math.floor(def.x), Math.floor(def.y));
+            expect(floor.layout.groups.get(def.group)).toContain(i);
+            expect(floor.layout.type[i]).not.toBe(TYPE_PILLAR);
+            // The island's middle, three in from its gate's mouth either way
+            const gate = ARCHIVE_PORTALS.find((p) => p.island === def.group)!;
+            expect(Math.hypot(def.x - gate.b.x, def.y - gate.b.y)).toBeGreaterThan(3.5);
+        }
+        expect(createSim(1, true).artefacts).toEqual([]);
+    });
+
+    test("walked onto, one's yours for the rest of the fight", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        hidehands(sim);
+        const gate = ARCHIVE_PORTALS.find((p) => p.island === "island_se")!;
+        walkInto(sim, gate.a);
+        expect(sim.heroes[0].island?.group).toBe("island_se");
+        const lantern = sim.artefacts.find((a) => a.def.id === "lantern")!;
+        // Walked to from the island's gate, it's taken on the way in
+        const ticks = Math.round(2 * TICKS_PER_SECOND);
+        for (let i = 0; i < ticks && lantern.state === "standing"; i++) {
+            const player = sim.player;
+            const away = Math.hypot(lantern.def.x - player.x, lantern.def.y - player.y);
+            sim.step((lantern.def.x - player.x) / away, (lantern.def.y - player.y) / away);
+        }
+        expect(lantern.state).toBe("taken");
+        expect(sim.heroes[0].artefacts).toEqual([{ id: "lantern" }]);
+        expect(sim.takeEvents()).toContainEqual({
+            type: "artefact",
+            artefactId: "lantern",
+            taken: true,
+        });
+    });
+
+    test("the Lantern: every warning of his a quarter of a second longer", () => {
+        const windup = (taken: boolean) => {
+            const sim = createSim();
+            const boss = startFight(sim);
+            if (taken) {
+                takeArtefact(sim, "lantern");
+            }
+            place(sim, M.x, M.y - 6);
+            use(sim, boss, "Earth");
+            const state = boss.bossState!.windup!;
+            return (state.landTick - state.startTick) / TICKS_PER_SECOND;
+        };
+        expect(windup(true) - windup(false)).toBeCloseTo(0.25, 1);
+    });
+
+    test("the Mask: a hit that would kill you leaves you at 1, once", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        takeArtefact(sim, "mask");
+        sim.player.hp = 5;
+        place(sim, M.x, M.y - 6);
+        sim["damagePlayer"](40, boss.def.id, false, undefined, true);
+        expect(sim.player.hp).toBe(1);
+        expect(sim.runOver).toBe(false);
+        sim.player.invulnerable = 0;
+        sim["damagePlayer"](40, boss.def.id, false, undefined, true);
+        expect(sim.player.hp).toBeLessThanOrEqual(0);
+    });
+
+    test("the Fresnel casing: your next ten bolts hit three times as hard", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        takeArtefact(sim, "fresnel_casing");
+        sim.addWeapon(ASCENSION_CROSSBOWS_ID);
+        place(sim, M.x, M.y - 6);
+        const damages: number[] = [];
+        for (let i = 0; i < 12 * TICKS_PER_SECOND && damages.length < 12; i++) {
+            sim.step(0, 0);
+            for (const p of sim.projectiles) {
+                if (p.startTick === sim.tick && p.weapon?.id === ASCENSION_CROSSBOWS_ID) {
+                    damages.push(p.damage);
+                }
+            }
+            quiet(sim, boss);
+        }
+        expect(damages.length).toBeGreaterThanOrEqual(11);
+        expect(damages[0]).toBeCloseTo(damages[10] * 3, 5);
+        expect(damages[9]).toBeCloseTo(damages[10] * 3, 5);
+        expect(sim.heroes[0].artefacts![0].shots).toBe(0);
+    });
+
+    test("the Chainlinks: the Anchor binds him from 2 further, a second longer", () => {
+        for (const taken of [false, true]) {
+            const sim = createSim();
+            const boss = startFight(sim);
+            if (taken) {
+                takeArtefact(sim, "chainlinks");
+            }
+            const spot = from(5.6, -Math.PI / 2);
+            place(sim, spot.x, spot.y);
+            sim.useAbility();
+            expect([taken, sim.isStunned(boss)]).toEqual([taken, taken]);
+            if (taken) {
+                run(sim, 3.3);
+                expect(sim.isStunned(boss)).toBe(true);
+                run(sim, 0.3);
+                expect(sim.isStunned(boss)).toBe(false);
+            }
+        }
+    });
+
+    test("an island he devours takes its artefact, healing him 3%, never past his phase's top", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        hidehands(sim);
+        const gate = ARCHIVE_PORTALS.find((p) => p.island === "island_ne")!;
+        walkInto(sim, gate.a);
+        boss.hp = Math.round(boss.maxHp * 0.6);
+        const before = boss.hp;
+        // Stood on the island by its gate, never stepping onto the stand
+        run(sim, 6.1);
+        place(sim, gate.a.x + gate.a.nx * 1.5, gate.a.y + gate.a.ny * 1.5);
+        run(sim, 3.5);
+        const chainlinks = sim.artefacts.find((a) => a.def.id === "chainlinks")!;
+        expect(chainlinks.state).toBe("lost");
+        expect(sim.artefactsLost).toBe(1);
+        expect(boss.hp - before).toBe(Math.round(boss.maxHp * 0.03));
+        expect(sim.takeEvents()).toContainEqual({
+            type: "bossShout",
+            enemyUid: boss.uid,
+            text: "The Archive is mine to read.",
+        });
+    });
+
+    test("the Sundering takes the islands with their artefacts first", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        toPhase(sim, boss, 2);
+        takeArtefact(sim, "lantern");
+        takeArtefact(sim, "mask");
+        place(sim, M.x, M.y - 6);
+        toPhase(sim, boss, 3);
+        run(sim, 6);
+        const floor = sim.floor!;
+        const gone = ["ne", "nw", "se", "sw"].filter((c) =>
+            goneFor(sim, floor.layout.groups.get(`island_${c}`)!),
+        );
+        // The Chainlinks' and the Fresnel casing's, not the two taken
+        expect(gone.sort()).toEqual(["ne", "nw"]);
+        expect(sim.artefacts.filter((a) => a.state === "lost").map((a) => a.def.id)).toEqual([
+            "fresnel_casing",
+            "chainlinks",
+        ]);
+    });
+});
+
 // The hand's turn, radians a second
 const TURN = (attackNamed("The Hand").hand!.turn * Math.PI) / 180;
 
@@ -1174,7 +1366,7 @@ describe("Ocellus, phase 3", () => {
     test("only phase 3's attacks, and phase 4's only in phase 4", () => {
         const names = (phase: number) =>
             ocellus()
-                .boss!.attacks.filter((a) => a.weight > 0 && a.phases?.includes(phase))
+                .boss!.attacks.filter((a) => a.weight > 0 && !a.hard && a.phases?.includes(phase))
                 .map((a) => a.name)
                 .sort();
         expect(names(3)).toEqual(
@@ -1630,5 +1822,87 @@ describe("Ocellus, phase 4", () => {
         const floor = sim.floor!;
         const platform = floor.layout.groups.get("quadrant_ne")!;
         expect(noneGone(sim, platform)).toBe(true);
+    });
+});
+
+// ---- Hard mode, rewards and a dev's way through the phases ----
+
+describe("hard mode", () => {
+    test("the void takes a ring every 10 s, not 12", () => {
+        for (const [hard, every] of [
+            [false, 12],
+            [true, 10],
+        ] as const) {
+            const sim = createSim(1, hard);
+            const boss = startFight(sim);
+            toLatePhase(sim, boss, 4);
+            quiet(sim, boss);
+            place(sim, M.x + 0.3, M.y - 2.9);
+            const first = boss.bossState!.rings!.dueTick;
+            run(sim, (first - sim.tick) / TICKS_PER_SECOND + 0.1);
+            quiet(sim, boss);
+            expect([hard, (boss.bossState!.rings!.dueTick - first) / TICKS_PER_SECOND]).toEqual([
+                hard,
+                every,
+            ]);
+        }
+    });
+
+    test("the Void Augmenter, his only on hard mode: while it's up, he attacks 15% quicker", () => {
+        const augmenter = attackNamed("Void Augmenter");
+        expect(augmenter.hard).toBe(true);
+        expect(augmenter.phases).toEqual([3]);
+        // Never chosen on normal: only by name
+        const gap = (hard: boolean, up: boolean) => {
+            const sim = createSim(1, hard);
+            const boss = startFight(sim);
+            toLatePhase(sim, boss, 3);
+            boss.speed = 0;
+            place(sim, M.x + 0.3, M.y - 8);
+            if (up) {
+                use(sim, boss, "Void Augmenter");
+                run(sim, 2);
+                expect(
+                    sim.enemies.some((e) => e.def.id === "ocellus_void_augmenter" && !e.dead),
+                ).toBe(true);
+            }
+            quiet(sim, boss);
+            sim["startBossAttack"](boss, attackNamed("Earth"));
+            return boss.attackCooldown;
+        };
+        expect(gap(true, true) / gap(true, false)).toBeCloseTo(0.85, 1);
+    });
+
+    test("Orion: 1 in 10 for killing him, always on hard; he follows you after", () => {
+        const orion = TROPHY_BY_ID.get("orion")!;
+        expect(orion.objId).toBe(34646);
+        expect(orion.from).toEqual({
+            kind: "boss",
+            enemyId: OCELLUS_ID,
+            mapId: OCELLUS_ID,
+            chance: 1 / 10,
+            hardChance: 1,
+        });
+        expect(PET_BY_ID.get("orion")).toEqual({
+            id: "orion",
+            npcId: 16631,
+            idleSeq: 14882,
+            walkSeq: 14883,
+        });
+    });
+});
+
+describe("a dev's way through", () => {
+    test("Next phase (dev) takes him to each phase's threshold and through it", () => {
+        const sim = createSim();
+        const boss = startFight(sim);
+        for (const phase of [2, 3, 4]) {
+            expect(sim.devNextPhase()).toBe(true);
+            expect(boss.bossState!.phase!.index).toBe(phase - 1);
+            // Not again mid-threshold
+            expect(sim.devNextPhase()).toBe(false);
+            run(sim, (boss.bossState!.phase!.pauseEnd! - sim.tick) / TICKS_PER_SECOND + 0.1);
+        }
+        expect(sim.devNextPhase()).toBe(false);
     });
 });

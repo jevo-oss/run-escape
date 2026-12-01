@@ -2,9 +2,8 @@
 // take Guthix's place, fought on his own on a map of ours (scaperune/maps/archiveHeart.ts) as the
 // Archivist, with the Ascension crossbows. The design and its numbers: docs/design/ocellus.md.
 //
-// What's built so far is its first two steps (the design's section 13): the hero and the
-// crossbows, and the arena. Every id the fight will use is here, by what it is, from the
-// cache (osrs-242_2026-11-03) with RuneLite's names; the later steps take theirs from here.
+// Every id the fight uses is here, by what it is, from the cache (osrs-242_2026-11-03) with
+// RuneLite's names; content/archiveHeart.ts is the fight itself.
 
 export const OCELLUS_ID = "ocellus";
 
@@ -98,6 +97,7 @@ export const OCELLUS_SEQS = {
     // The void entities' own idles (Rift, Siphon)
     voidRiftIdle: 14895,
     voidSiphonIdle: 14899,
+    voidAugmenterIdle: 14903,
 };
 
 // His spot animations (SpotanimID, VFX_OCELLUS_*): phase 1's orange attack (FIRE_ATTACK01, the
@@ -174,3 +174,44 @@ export const OCELLUS_SPOTS = {
 // hall's artefacts is an item)
 export const ANCHOR_LOC = 62968;
 export const ANCHOR_ICON = 32232;
+// The player bending to set it down (the bury's)
+export const ANCHOR_SEQ = 827;
+
+// His sounds, from the frames of his own animations (scripts/cache/sounds.ts seqs): the game
+// plays a boss's attack sounds by id, never an animation's own. The charge's gathering and its
+// burst, a teleport, the reach into the Heart, the root arm, unleash going up and coming down, the
+// slash and the superior slash, his death; the Anchor's crash is his expend's
+export const OCELLUS_SOUNDS = {
+    charge: 12501,
+    chargeLands: 12549,
+    teleport: 12523,
+    reach: 12575,
+    arm: 12534,
+    unleash: 12613,
+    unleashLands: 12635,
+    slash: 12600,
+    cleave: 12603,
+    chainCrash: 12535,
+    beam: 12631,
+    death: 12580,
+    anchor: 12505,
+};
+
+// The hall's other artefacts, each on its own stand (TFA_ARTEFACT_*, 2 by 1): four are the
+// islands' boons; the Fragment's in the Blade, the story goes, and the Anchor's the button. None
+// is an item, so the HUD shows one that looks the part: a lit bullseye lantern, a tribal mask, the
+// observatory's lens and a chain
+export const ARTEFACT_LOCS = {
+    fresnelCasing: 62964,
+    chainlinks: 62965,
+    fragment: 62966,
+    mask: 62967,
+    anchor: 62968,
+    lantern: 62969,
+};
+export const ARTEFACT_ICONS = {
+    lantern: 4550,
+    mask: 6335,
+    fresnelCasing: 603,
+    chainlinks: 22414,
+};
