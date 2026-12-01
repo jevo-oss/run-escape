@@ -112,13 +112,35 @@ export const TouchControls = memo(function TouchControls({
             `translate(calc(${dx}px / var(--ui-scale)), ` + `calc(${dy}px / var(--ui-scale)))`;
     }, [stick]);
 
+    // Follow each stick finger on the window, by its pointer id, so a HUD tap
+    // (which would steal setPointerCapture on iOS) cannot freeze or reset it.
     useEffect(() => {
+        const onMove = (event: PointerEvent) => {
+            if (!stick.has(event.pointerId)) {
+                return;
+            }
+            stick.move(event.pointerId, event.clientX, event.clientY);
+            draw();
+        };
+        const onUp = (event: PointerEvent) => {
+            if (!stick.has(event.pointerId)) {
+                return;
+            }
+            stick.up(event.pointerId);
+            draw();
+        };
         const letGo = () => {
             stick.clear();
             draw();
         };
+        window.addEventListener("pointermove", onMove, true);
+        window.addEventListener("pointerup", onUp, true);
+        window.addEventListener("pointercancel", onUp, true);
         window.addEventListener("blur", letGo);
         return () => {
+            window.removeEventListener("pointermove", onMove, true);
+            window.removeEventListener("pointerup", onUp, true);
+            window.removeEventListener("pointercancel", onUp, true);
             window.removeEventListener("blur", letGo);
             letGo();
         };
@@ -129,20 +151,9 @@ export const TouchControls = memo(function TouchControls({
             <div
                 className="ui-touch-zone"
                 onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
+                    // No setPointerCapture: a later HUD tap would steal it on
+                    // iOS and leave the thumb's last move locked in.
                     stick.down(e.pointerId, e.clientX, e.clientY);
-                    draw();
-                }}
-                onPointerMove={(e) => {
-                    stick.move(e.pointerId, e.clientX, e.clientY);
-                    draw();
-                }}
-                onPointerUp={(e) => {
-                    stick.up(e.pointerId);
-                    draw();
-                }}
-                onPointerCancel={(e) => {
-                    stick.up(e.pointerId);
                     draw();
                 }}
             />

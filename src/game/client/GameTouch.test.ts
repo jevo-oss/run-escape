@@ -119,6 +119,21 @@ describe("TouchStick", () => {
         stick.up(9);
         expect(stick.active).toBe(true);
         expect(stick.thumbX).toBe(100);
+        expect(stick.has(1)).toBe(true);
+        expect(stick.has(9)).toBe(false);
+    });
+
+    test("a later tap's lift or cancel doesn't stop the thumb", () => {
+        const stick = new TouchStick();
+        stick.down(1, 100, 100);
+        stick.move(1, 140, 100);
+        stick.down(2, 700, 50);
+        stick.up(2);
+        stick.up(3);
+        expect(stick.has(1)).toBe(true);
+        expect(stick.getMove(move()).x).toBeCloseTo(1, 10);
+        stick.move(1, 100, 60);
+        expect(stick.getMove(move()).y).toBeCloseTo(1, 10);
     });
 
     test("a finger reported down twice counts once", () => {

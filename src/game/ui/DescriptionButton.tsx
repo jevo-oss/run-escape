@@ -166,8 +166,13 @@ export function DescriptionButton({
                 }
                 ignoreClick.current = true;
                 clearTimeout(clickTimer.current);
-                e.preventDefault();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                // A second finger (the thumb is already on the stick) must not
+                // preventDefault or take pointer capture: iOS would cancel or
+                // steal the stick's pointer and leave it locked.
+                if (e.isPrimary !== false) {
+                    e.preventDefault();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                }
                 setPressed(true);
                 press.current = {
                     id: e.pointerId,
