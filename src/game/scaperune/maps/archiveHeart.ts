@@ -107,15 +107,19 @@ export const ARCHIVE_CHARS = {
 
 // The ruins: one pillar on each quadrant, this many tiles out from the middle east or west and
 // north or south (between the Rending Charge's spokes, off the diagonal the gates are on)
-const RUIN_AT = { x: 7, y: 4 };
+const RUIN_AT = { x: 4, y: 8 };
 
-// The platform's heights, in tiles (FloorDef.levels): it rises to the north in terraces, as the
-// camera likes, the Heart a dais over it all. Its south quadrants stand low and its north ones
-// high, the seams east and west a slope between them; a terrace TERRACE tiles out north and south
-// is higher still, or lower, up a ramp at the seam's stone and one each side; the Heart's reached
-// by stairs from the north and the south. The islands are stacks at heights of their own (the
-// map's ground under them, ISLAND_RAISE). See docs/design/ocellus.md, 5.
-const LEVEL = { low: -0.5, south: 0.25, north: 1, high: 1.75, heart: 1.75 };
+// The platform's heights, in tiles (FloorDef.levels). Round the Heart, PLATEAU tiles out each
+// way, one level (the phase 4 disc is in it, so his chains and the Beam can be stepped off any
+// way, and the Hand crossed near the Heart), and the Heart a dais on it, up stairs on each of its
+// sides. Past the plateau the quadrants are slabs: the north ones high, the south ones low, the
+// seams east and west a slope between them, each joined to the plateau by a ramp all along its
+// edge, and a terrace TERRACE tiles out north and south higher still, or lower, up ramps at the
+// seam's stone and either side (chokes). Once the seams fall, the stones and the Heart's stairs
+// are the only ways between quadrants. It rises to the north, as the camera likes. The islands are stacks at
+// heights of their own (the map's ground under them, ISLAND_RAISE). docs/design/ocellus.md, 5.
+const LEVEL = { low: -0.25, south: 0.25, plateau: 0.75, north: 1.25, high: 1.75, heart: 1.5 };
+const PLATEAU = 6;
 const TERRACE = 10;
 // Where the terraces' ramps are, tiles out from the middle east or west (both ends in)
 const TERRACE_RAMPS: [number, number][] = [
@@ -273,45 +277,58 @@ function levelAt(
     const dx = x - MID;
     const dy = y - MID;
     const ax = Math.abs(dx);
-    const { low, south, north, high, heart } = LEVEL;
+    const ay = Math.abs(dy);
+    const { low, south, plateau, north, high, heart } = LEVEL;
     if (ch === ARCHIVE_CHARS.heart) {
         return { height: heart };
     }
-    // The seams east and west: one slope up from the south quadrants to the north ones
-    if (Math.abs(dy) <= SEAM_HALF) {
-        return { height: south + ((north - south) * (dy + SEAM_HALF + 0.5)) / 3, ramp: "^" };
+    const stair = (plateau + heart) / 2;
+    // The Heart's stairs, a step up on each side, and its corners a landing between them, so
+    // they're walked round as one
+    if (Math.max(ax, ay) === HEART_HALF + 1) {
+        if (ax === ay) {
+            return { height: stair };
+        }
+        const ramp = ay > ax ? (dy > 0 ? "v" : "^") : dx > 0 ? "<" : ">";
+        return { height: stair, ramp };
+    }
+    if (Math.max(ax, ay) <= PLATEAU) {
+        return { height: plateau };
+    }
+    // The seams east and west run out from the plateau at its level, to the rim
+    if (ay <= SEAM_HALF) {
+        return { height: plateau };
+    }
+    const slab = dy > 0 ? north : south;
+    // and the slabs north and south of them ramp up or down to them all along
+    if (ay === SEAM_HALF + 1 && ax > PLATEAU) {
+        return { height: (plateau + slab) / 2, ramp: dy > 0 ? "^" : "^" };
+    }
+    // Off the plateau to a slab, a ramp all along its edge (up to the north from the plateau's
+    // north and south sides, and out or in from its east and west ones): no ledge in the way till
+    // the Archive breaks up, as the floor's whole and he's at his most
+    if (ay === PLATEAU + 1 && ax <= PLATEAU) {
+        return { height: (plateau + slab) / 2, ramp: "^" };
+    }
+    if (ax === PLATEAU + 1 && ay <= PLATEAU) {
+        const up = dx > 0 === slab > plateau ? ">" : "<";
+        return { height: (plateau + slab) / 2, ramp: up };
     }
     if (dy > 0) {
-        // The Heart's stair from the north: one step up; and a step up its side from each north
-        // quadrant's corner
-        if (dy === HEART_HALF + 1 && ax <= HEART_HALF) {
-            return { height: (north + heart) / 2, ramp: "v" };
-        }
-        if (dy === HEART_HALF && ax === HEART_HALF + 1) {
-            return { height: (north + heart) / 2, ramp: dx > 0 ? "<" : ">" };
-        }
         if (dy > TERRACE) {
             return { height: high };
         }
-        if (dy === TERRACE && onTerraceRamp(dx, dy, 0)) {
+        if (dy === TERRACE) {
             return { height: (north + high) / 2, ramp: "^" };
         }
         return { height: north };
-    }
-    // The Heart's stair from the south: two steps up, as it's further
-    if ((dy === -HEART_HALF - 1 || dy === -HEART_HALF - 2) && ax <= HEART_HALF) {
-        const t = dy === -HEART_HALF - 1 ? 0.75 : 0.25;
-        return { height: south + (heart - south) * t, ramp: "^" };
     }
     if (dy < -TERRACE) {
         return { height: low };
     }
     if (dy === -TERRACE) {
-        if (onTerraceRamp(dx, dy, 0)) {
-            return { height: (low + south) / 2, ramp: "^" };
-        }
         // With no terrace under it, it's the slab's above
-        return { height: onPlatform(x, y - 1) ? low : south };
+        return onPlatform(x, y - 1) ? { height: (low + south) / 2, ramp: "^" } : { height: south };
     }
     return { height: south };
 }

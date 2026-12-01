@@ -265,9 +265,9 @@ const TILES: FloorTileRuleDef[] = [
         { where: chars(ARCHIVE_CHARS.island[c], ARCHIVE_CHARS.scenery[c]), group: "islands" },
         // The shelves and brazier stand here: nobody walks through, and shots stop
         { where: chars(ARCHIVE_CHARS.scenery[c]), type: "pillar" },
-        // and a ruin, a pillar on the quadrant's diagonal: it stops shots, his water and his
-        // rifts' bolts, the Rending Charge's spoke and the Blade's hand (whoever's behind it is
-        // in its shadow), and it stands when the floor round it goes
+        // and a ruin, a pillar on the quadrant: it stops shots, his water and his rifts' bolts
+        // and the Blade's hand (whoever's behind it is in its shadow), and it stands when the
+        // floor round it goes
         { where: chars(ARCHIVE_CHARS.ruin[c]), skin: SKIN.ruin, type: "pillar", turn: 0 },
     ]),
     // The way in, which falls behind you as his intro ends, for good
@@ -295,6 +295,7 @@ export const ARCHIVE_HEART_FLOOR: FloorDef = (() => {
         ascii: ARCHIVE_HEART.ascii,
         // Its slabs' heights and the ramps between (scaperune/maps/archiveHeart.ts)
         levels: ARCHIVE_HEART.levels,
+        step: 0.2,
         pillarsStopBullets: true,
         skins: SKINS,
         tiles: TILES,
@@ -1222,9 +1223,6 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                             hardEvery: 10,
                             spotAnim: OCELLUS_SPOTS.debris,
                             message: "The Heart's going! Drag him down!",
-                            // The void eats the lowest of the disc first: its south half before
-                            // its north, and the Heart's dais last
-                            byHeight: 1,
                         },
                         lift: {
                             height: 2.5,
