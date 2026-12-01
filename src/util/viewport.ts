@@ -1,6 +1,7 @@
-// iOS Safari keeps a stale layout viewport for a moment after a rotate, which
-// leaves a black strip above or below the game. Size the page to the visual
-// viewport, and measure again after a short delay once iOS has caught up.
+// iOS Safari keeps a stale layout viewport for a moment after a rotate, and
+// its toolbar can show or hide. Remeasure after a short delay once it has
+// caught up. Size with the visual viewport's width and height only: never
+// apply offsetTop/offsetLeft, which left a black strip at the bottom.
 
 const IOS_REMEASURE_MS = [0, 50, 150, 350];
 
@@ -20,17 +21,16 @@ export function applyViewportSize(): void {
     const view = window.visualViewport;
     const width = Math.round(view?.width ?? window.innerWidth);
     const height = Math.round(view?.height ?? window.innerHeight);
-    const top = Math.round(view?.offsetTop ?? 0);
-    const left = Math.round(view?.offsetLeft ?? 0);
     if (width <= 0 || height <= 0) {
         return;
     }
-    const key = `${width}x${height}+${top}+${left}`;
+    const key = `${width}x${height}`;
     const root = document.documentElement;
     root.style.setProperty("--app-width", `${width}px`);
     root.style.setProperty("--app-height", `${height}px`);
-    root.style.setProperty("--app-top", `${top}px`);
-    root.style.setProperty("--app-left", `${left}px`);
+    // A previous pass pinned the game with these offsets; clear any leftover.
+    root.style.removeProperty("--app-top");
+    root.style.removeProperty("--app-left");
     // So the canvas reads its new offset size this frame, not a stale one
     void document.body?.offsetHeight;
     if (key !== lastKey) {
