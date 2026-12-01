@@ -212,13 +212,15 @@ export function lintFloor(def: FloorDef, start: { x: number; y: number }): Floor
         // A tile that never moves stays as it is at rest
         const moves = MOVING.has(layout.type[i]);
         busy += ((moves || !inner) && !lidded ? whole : top) + underWhole;
-        // A raised tile's sides, down to the lowest beside it the camera sees (FloorView's
-        // plinth: south, east and west, off the floor as the floor's level)
+        // A raised tile's sides, down to the lowest of the floor beside it the camera sees
+        // (FloorView's plinth: south, east and west)
         let lowest = layout.height[i];
         for (const k of [i - 1, i + 1, i - sizeX]) {
             const x = i % sizeX;
             const off = k < 0 || (k === i - 1 && x === 0) || (k === i + 1 && x === sizeX - 1);
-            lowest = Math.min(lowest, off || !layout.mask[k] ? 0 : layout.height[k]);
+            if (!off && layout.mask[k]) {
+                lowest = Math.min(lowest, layout.height[k]);
+            }
         }
         if (layout.ramp[i] === RAMP_NONE && layout.height[i] - lowest > 0.01) {
             const steps = Math.ceil((layout.height[i] - lowest) / 0.13);

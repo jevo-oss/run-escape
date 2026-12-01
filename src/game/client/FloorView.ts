@@ -252,6 +252,10 @@ const COLLAPSE_LIFT = 0.02;
 const DRIFT_BOB = 0.18;
 const DRIFT_RATE = 0.12;
 
+// What's drawn far round the floor only for what the camera can see (tiles off the player:
+// east or west, and north or south, the camera looking north)
+const inView = (dx: number, dy: number) => Math.abs(dx) <= 15 && dy <= 12 && dy >= -8;
+
 const STILL = { lift: 0, turn: 0 };
 const NO_CUE: NonNullable<FloorSkinDef["cue"]> = {};
 
@@ -954,7 +958,11 @@ export class FloorView {
             options.tint = drift.tint;
         }
         const ground = sim.grid.getHeight(floor.x0 + 0.5, floor.y0 + 0.5) / 128;
+        const player = sim.player;
         for (const piece of this.drifts) {
+            if (!inView(piece.x - player.x, piece.y - player.y)) {
+                continue;
+            }
             const model = this.assets.get(getFloorPieceKey(piece.locId));
             if (!model) {
                 continue;
@@ -1120,8 +1128,8 @@ export class FloorView {
         this.drawGlow(actors, slab, anim, x, ground + depth, y, t, light);
     }
 
-    // A tile's sides, down to the lowest of what's beside it, where that's lower (a raised tile's,
-    // or one beside a sunken one: FloorTileRuleDef.height); off the floor counts as its level
+    // A tile's sides, down to the lowest of the floor beside it, where that's lower (a raised
+    // tile's, or one beside a sunken one: FloorTileRuleDef.height)
     private drawPlinth(
         actors: ActorRenderer,
         floor: ArenaFloor,
@@ -1145,7 +1153,10 @@ export class FloorView {
                 continue;
             }
             const j = floor.index(floor.x0 + col + dx, floor.y0 + row + dy);
-            lowest = Math.min(lowest, j >= 0 && layout.mask[j] ? layout.height[j] : 0);
+            // (beside the void its cut edge is drawn instead: drawThickness)
+            if (j >= 0 && layout.mask[j]) {
+                lowest = Math.min(lowest, layout.height[j]);
+            }
         }
         const depth = lift - lowest;
         if (depth <= 0.01) {
@@ -1415,7 +1426,14 @@ export class FloorView {
                 const locId = below.locs[Math.floor(next() * below.locs.length)];
                 const depth = below.depth[0] + next() * (below.depth[1] - below.depth[0]);
                 const yaw = Math.floor(next() * 2048);
-                if (!near?.[col + row * sizeX] && !round?.[col + row * sizeX]) {
+                const at = col + row * sizeX;
+                if (
+                    !near?.[at] &&
+                    !(
+                        round?.[at] &&
+                        inView(floor.x0 + col - sim.player.x, floor.y0 + row - sim.player.y)
+                    )
+                ) {
                     continue;
                 }
                 const model = this.assets.get(getFloorPieceKey(locId));
