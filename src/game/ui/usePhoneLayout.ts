@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
 
-// A phone held sideways: Mobile.css's own query, so a screen laid out for one in React and its
-// rules there always agree
-export const PHONE_QUERY = "(pointer: coarse) and (max-height: 520px)";
+// A phone held sideways or upright: Mobile.css's own queries, so a screen laid
+// out for one in React and its rules there always agree
+export const PHONE_QUERY =
+    "(pointer: coarse) and (max-height: 520px), (pointer: coarse) and (orientation: portrait) and (max-width: 700px)";
 
 function subscribe(onChange: () => void): () => void {
     const query = window.matchMedia?.(PHONE_QUERY);

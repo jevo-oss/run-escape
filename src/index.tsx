@@ -7,6 +7,9 @@ import "./index.css";
 import reportWebVitals from "./reportWebVitals";
 import { Bzip2 } from "./rs/compression/Bzip2";
 import { Gzip } from "./rs/compression/Gzip";
+import { startViewportFit } from "./util/viewport";
+
+startViewportFit();
 
 Bzip2.initWasm();
 Gzip.initWasm();

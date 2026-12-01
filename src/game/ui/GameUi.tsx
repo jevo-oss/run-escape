@@ -19,6 +19,7 @@ import minimapFrame from "../../components/rs/minimap/minimap-frame.png";
 import { CRASH_REPORTS } from "../../errorReporting";
 import { EquipSlot } from "../../rs/model/player/PlayerModelLoader";
 import { isCoarsePointer } from "../../util/DeviceUtil";
+import { APP_VIEWPORT_EVENT, viewportHeight, viewportWidth } from "../../util/viewport";
 import { describeBlessed } from "../client/BlessingViews";
 import { cloudKeepsCopy } from "../client/CloudSave";
 import { FRAME_RATES, FrameRate, GAME_SPEEDS, formatGameSpeed } from "../client/DisplaySettings";
@@ -196,7 +197,7 @@ import { SoundOrb } from "./SoundOrb";
 import { StatLine } from "./StatLine";
 import { TabBar, TabDef, getTabFromKey } from "./TabBar";
 import { TitleLanguageMenu } from "./TitleLanguageMenu";
-import { RotateNotice, TouchControls, enterFullscreen } from "./TouchControls";
+import { TouchControls, enterFullscreen } from "./TouchControls";
 import { AwakenRow, VaultScreen } from "./Vault";
 import { WardrobeScreen } from "./WardrobeScreen";
 import { GAME_VERSION } from "./changelog";
@@ -220,7 +221,7 @@ const UI_BASE_WIDTH = 1150;
 const UI_MAX_SCALE = 2;
 
 function getUiScale(): number {
-    const fit = Math.min(window.innerHeight / UI_BASE_HEIGHT, window.innerWidth / UI_BASE_WIDTH);
+    const fit = Math.min(viewportHeight() / UI_BASE_HEIGHT, viewportWidth() / UI_BASE_WIDTH);
     // In twentieths, so a small resize doesn't relayout everything
     return Math.round(Math.min(UI_MAX_SCALE, Math.max(1, fit)) * 20) / 20;
 }
@@ -230,7 +231,11 @@ function useUiScale(): number {
     useEffect(() => {
         const onResize = () => setScale(getUiScale());
         window.addEventListener("resize", onResize);
-        return () => window.removeEventListener("resize", onResize);
+        window.addEventListener(APP_VIEWPORT_EVENT, onResize);
+        return () => {
+            window.removeEventListener("resize", onResize);
+            window.removeEventListener(APP_VIEWPORT_EVENT, onResize);
+        };
     }, []);
     return scale;
 }
@@ -324,7 +329,6 @@ export function GameUi({ store, client }: Props): JSX.Element {
                 <LanguageNotice />
             )}
             {/* The Collection log has a layout for a phone held upright, so it's left readable */}
-            {isCoarsePointer && ui.screen !== "collectionLog" && <RotateNotice />}
         </div>
     );
 }

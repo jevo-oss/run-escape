@@ -2348,6 +2348,25 @@ describe("power-ups", () => {
         expect(sim.powerUps.map((p) => p.id)).toEqual(["stopwatch"]);
     });
 
+    test("a boss also drops a magnet, on top of its usual loot", () => {
+        const sim = createSim();
+        sim.weapons = [];
+        const { x, y } = sim.player;
+        sim.dropPickup("bones", x + 10, y, 20);
+        const farBones = sim.pickups.find((p) => p.kind === "bones")!;
+        const boss = sim.spawnEnemy(getEnemy("dharok"), "boss", { x: x + 2, y })!;
+        sim.damageEnemy(boss, 1e9, 0, x, y);
+        expect(boss.dead).toBe(true);
+        expect(sim.pickups.some((p) => p.kind === "bones")).toBe(true);
+        const magnet = sim.pickups.find((p) => p.kind === "powerUp" && p.powerUp === "magnet");
+        expect(magnet).toBeDefined();
+        magnet!.x = x;
+        magnet!.y = y;
+        sim.step(0, 0);
+        runFor(sim, 3, "still");
+        expect(sim.pickups).not.toContain(farBones);
+    });
+
     test("a stopwatch stops everything but bosses, even what turns up meanwhile", () => {
         const sim = createSim();
         sim.weapons = [];

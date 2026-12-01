@@ -9,9 +9,6 @@ import { AbilityButton, KitButtons } from "./AbilityButton";
 import { InventoryItem } from "./InventoryItem";
 import "./Mobile.css";
 
-// Too narrow for the game's layouts. Mobile.css has the same one.
-const ROTATE_QUERY = "(pointer: coarse) and (orientation: portrait) and (max-width: 700px)";
-
 // How long after clicking a tap by hand the browser's own click for it is
 // ignored, for any browser that does make one
 const OWN_CLICK_MS = 400;
@@ -77,13 +74,7 @@ export function enterFullscreen(): void {
     ) {
         return;
     }
-    page.requestFullscreen({ navigationUI: "hide" })
-        .then(() =>
-            (screen.orientation as unknown as { lock(type: string): Promise<void> }).lock(
-                "landscape",
-            ),
-        )
-        .catch(() => {});
+    page.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
 }
 
 type Props = {
@@ -132,19 +123,6 @@ export const TouchControls = memo(function TouchControls({
             letGo();
         };
     }, [stick, draw]);
-
-    // Turned upright mid-run the game's behind the rotate notice, so it waits
-    useEffect(() => {
-        const upright = window.matchMedia(ROTATE_QUERY);
-        const onChange = () => {
-            if (upright.matches && overlay === "none") {
-                client.pause();
-            }
-        };
-        onChange();
-        upright.addEventListener("change", onChange);
-        return () => upright.removeEventListener("change", onChange);
-    }, [client, overlay]);
 
     return (
         <div className="ui-touch">
@@ -204,14 +182,3 @@ export const TouchControls = memo(function TouchControls({
         </div>
     );
 });
-
-// Shown by Mobile.css while a phone's held upright: the screens are laid out for
-// a wide window, and a run shows too little to either side to be played
-export function RotateNotice(): JSX.Element {
-    return (
-        <div className="ui-rotate">
-            <div className="ui-rotate-phone" />
-            <p>{t("canvas.rotate_phone")}</p>
-        </div>
-    );
-}

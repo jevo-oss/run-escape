@@ -35,7 +35,6 @@ vi.mock("../../util/DeviceUtil", async (importOriginal) => ({
 
 vi.mock("./TouchControls", () => ({
     TouchControls: () => null,
-    RotateNotice: () => null,
     enterFullscreen: vi.fn(),
 }));
 

@@ -20648,6 +20648,11 @@ export class Sim {
             // A Tombs boss's adds drop nothing else, but now and then food (tombsBossFood)
             this.dropPickup("food", enemy.x, enemy.y, Math.round(FOOD_HEAL * this.healScale));
         }
+        // Every boss also leaves a magnet, so the bones and other XP on the
+        // ground come in with the rest of its loot
+        if (enemy.boss && lastCopy && !this.tombsReplaying) {
+            this.dropPowerUp("magnet", enemy.x - 0.35, enemy.y + 0.35);
+        }
         if (!enemy.boss && !enemy.rolls) {
             this.dropTombsPeel(enemy);
         }

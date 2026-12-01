@@ -5,6 +5,7 @@ import { RegionData, RegionDataInput } from "../../mapviewer/worker/RegionData";
 import { RegionDataLoader } from "../../mapviewer/worker/RegionDataLoader";
 import { CollisionFlag } from "../../rs/pathfinder/flag/CollisionFlag";
 import { isCoarsePointer } from "../../util/DeviceUtil";
+import { APP_VIEWPORT_EVENT, viewportHeight, viewportWidth } from "../../util/viewport";
 import { ACT_BY_ID, getAct, getActStep, isActEnded } from "../content/acts";
 import { getBlessing } from "../content/blessings";
 import type { PackDef } from "../content/cards";
@@ -408,6 +409,30 @@ const SHAKE_FAR = 24;
 // window does, and the player stays big enough to see
 const PHONE_RUN_DISTANCE = 15;
 const PHONE_MAX_HEIGHT = 520;
+// A tall, narrow phone in portrait needs a wider pull-back so the run still
+// shows enough ground to either side.
+const PORTRAIT_RUN_DISTANCE = 34;
+const PORTRAIT_MAX_WIDTH = 700;
+const DEFAULT_RUN_DISTANCES = new Set([RUN_DISTANCE, PHONE_RUN_DISTANCE, PORTRAIT_RUN_DISTANCE]);
+
+function defaultRunDistance(): number {
+    if (!isCoarsePointer) {
+        return RUN_DISTANCE;
+    }
+    const width = viewportWidth();
+    const height = viewportHeight();
+    if (height > width && width <= PORTRAIT_MAX_WIDTH) {
+        return PORTRAIT_RUN_DISTANCE;
+    }
+    if (height <= PHONE_MAX_HEIGHT) {
+        return PHONE_RUN_DISTANCE;
+    }
+    return RUN_DISTANCE;
+}
+
+function isPhoneRunDistance(distance: number): boolean {
+    return distance === PHONE_RUN_DISTANCE || distance === PORTRAIT_RUN_DISTANCE;
+}
 // The most of the opening cinematic a frame moves it on by (ms)
 const CINEMATIC_MAX_FRAME_MS = 100;
 // The longest it waits for what it sees to load before it plays anyway (ms)
@@ -1158,6 +1183,9 @@ export class GameClient implements GameFrameHandler {
         };
         this.coop = new CoopLobby(store);
         this.coop.onStart = (game) => this.beginCoopRun(game);
+        window.addEventListener("resize", this.onViewportChange);
+        window.addEventListener("orientationchange", this.onViewportChange);
+        window.addEventListener(APP_VIEWPORT_EVENT, this.onViewportChange);
         this.coop.onUp = (from, message) => this.toCoopRun((run) => run.receiveUp(from, message));
         this.coop.onDown = (message) => this.toCoopRun((run) => run.receiveDown(message));
         this.coop.onLeft = (id) => this.toCoopRun((run) => run.playerLeft(id));
@@ -1220,9 +1248,24 @@ export class GameClient implements GameFrameHandler {
         this.minimapCanvas = canvas ?? undefined;
     }
 
+    // Keep the default camera distance in step with a rotate, unless the player
+    // has already zoomed away from the default.
+    private onViewportChange = (): void => {
+        const next = defaultRunDistance();
+        if (
+            DEFAULT_RUN_DISTANCES.has(this.cameraRig.distance) &&
+            this.cameraRig.distance !== next
+        ) {
+            this.cameraRig.distance = next;
+        }
+    };
+
     dispose(): void {
         this.stopSaveLock?.();
         this.cloud?.stop();
+        window.removeEventListener("resize", this.onViewportChange);
+        window.removeEventListener("orientationchange", this.onViewportChange);
+        window.removeEventListener(APP_VIEWPORT_EVENT, this.onViewportChange);
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
         this.stopCoopTicker();
         this.coop.close();
@@ -2977,10 +3020,7 @@ export class GameClient implements GameFrameHandler {
         this.view.reset();
         this.view.pets.setPets(pets);
         this.cameraRig.pitch = RUN_PITCH;
-        this.cameraRig.distance =
-            isCoarsePointer && window.innerHeight <= PHONE_MAX_HEIGHT
-                ? PHONE_RUN_DISTANCE
-                : RUN_DISTANCE;
+        this.cameraRig.distance = defaultRunDistance();
         this.cameraRig.yaw = 0;
         this.store.set({
             screen: "run",
@@ -4809,7 +4849,7 @@ export class GameClient implements GameFrameHandler {
         }
         const lean = at.def.boss!.look!.lean;
         const share = typeof lean === "object" ? lean.share : BOSS_LEAN;
-        const phone = this.cameraRig.distance === PHONE_RUN_DISTANCE;
+        const phone = isPhoneRunDistance(this.cameraRig.distance);
         const max = typeof lean === "object" ? (phone ? lean.phone : lean.max) : BOSS_LEAN_MAX;
         const dx = (at.x - px) * share;
         const dy = (at.y - py) * share;
