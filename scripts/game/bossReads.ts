@@ -1709,7 +1709,12 @@ function walkVia(sim: Sim, goal: (i: number) => boolean): Point | undefined {
                 continue;
             }
             const n = nx + ny * floor.sizeX;
-            if (from[n] !== -2 || !floor.layout.mask[n] || floor.isGone(n, sim.tick)) {
+            if (
+                from[n] !== -2 ||
+                !floor.layout.mask[n] ||
+                floor.isGone(n, sim.tick) ||
+                floor.ledgeBetween(i, n)
+            ) {
                 continue;
             }
             if (sim.grid.isSolid(floor.x0 + nx, floor.y0 + ny)) {
@@ -1752,10 +1757,26 @@ function straightOver(sim: Sim, x: number, y: number): boolean {
     const floor = sim.floor!;
     const player = sim.player;
     const length = Math.hypot(x - player.x, y - player.y);
+    let last = floor.index(Math.floor(player.x), Math.floor(player.y));
     for (let d = 0; d <= length; d += 0.25) {
         const t = length < 0.01 ? 1 : d / length;
         const px = player.x + (x - player.x) * t;
         const py = player.y + (y - player.y) * t;
+        // Never up or down a ledge (a floor's heights: only its ramps go between)
+        const at = floor.index(Math.floor(px), Math.floor(py));
+        if (at !== last && at >= 0 && last >= 0 && floor.hasLevels) {
+            const step = at - last;
+            const across = Math.abs(step) === 1 || Math.abs(step) === floor.sizeX;
+            const corner = last + Math.sign(step - Math.round(step / floor.sizeX) * floor.sizeX);
+            if (
+                across
+                    ? floor.ledgeBetween(last, at)
+                    : floor.ledgeBetween(last, corner) || floor.ledgeBetween(corner, at)
+            ) {
+                return false;
+            }
+        }
+        last = at;
         for (const [ox, oy] of [
             [0, 0],
             [0.3, 0],
