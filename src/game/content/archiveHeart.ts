@@ -312,13 +312,13 @@ export const ARCHIVE_HEART_FLOOR: FloorDef = (() => {
             depth: [3, 6],
             tint: 0x7a5aa8,
             // seen past the rim from the start, not only through holes
-            round: 4,
+            round: 3,
         },
         // Rubble adrift in the void round it: the gap's rocks (62686 to 62690, 107 to 129
         // triangles), 2.5 to 8 tiles down, dim
         drift: {
             locs: COLLAPSE_IDS.jumpPlatforms,
-            every: 4,
+            every: 5,
             reach: 6,
             depth: [2.5, 8],
             scale: [0.7, 1.6],
