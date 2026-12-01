@@ -507,6 +507,19 @@ export type AbilityView = {
     withItems: boolean;
     // Say what it's for (it's not been used yet this session, early in a fight)
     hint: boolean;
+    // The map's artefacts (ArenaFeatures.artefacts), beside it: each still on its island, the
+    // player's (with its shots left, if it counts them), spent (a Mask that's spared them) or
+    // lost to the boss. In English.
+    artefacts?: ArtefactView[];
+};
+
+export type ArtefactView = {
+    id: string;
+    name: string;
+    description: string;
+    iconObjId: number;
+    state: "standing" | "held" | "spent" | "lost";
+    shots?: number;
 };
 
 // One player's own numbers for the results screen (a teammate who fell or

@@ -221,6 +221,7 @@ import { padHints } from "./GamePad";
 import { ChestCue, GameSounds, getGameSoundIds } from "./GameSounds";
 import {
     AbilityView,
+    ArtefactView,
     ChoiceView,
     CombatTrackView,
     CombatView,
@@ -337,6 +338,9 @@ const MUSIC_FILES = import.meta.glob("../../media/music/*.ogg", {
     eager: true,
     import: "default",
 }) as Record<string, string>;
+
+// Seconds a boss's phase's track takes to come in over the last (BossPhasesDef music)
+const PHASE_MUSIC_FADE = 3;
 
 function musicFor(track: string): string | undefined {
     const file = track.toLowerCase().replace(/[^a-z0-9]+/g, "_");
@@ -1555,6 +1559,14 @@ export class GameClient implements GameFrameHandler {
         const sim = this.sim;
         if (this.devTools && !this.coopRun && sim) {
             sim.devGod = !sim.devGod;
+            this.updateHud(true);
+        }
+    }
+
+    // Dev only: a phased boss on to its next phase (Sim.devNextPhase), to test one on its own
+    devNextPhase(): void {
+        if (this.devTools && !this.coopRun) {
+            this.sim?.devNextPhase();
             this.updateHud(true);
         }
     }
@@ -4305,7 +4317,31 @@ export class GameClient implements GameFrameHandler {
                 seconds !== undefined &&
                 seconds >= ABILITY_HINT_FROM &&
                 seconds < ABILITY_HINT_UNTIL,
+            artefacts: sim.artefacts?.length ? this.getArtefactViews(sim) : undefined,
         };
+    }
+
+    // The map's artefacts as the shown hero sees them (ArenaFeatures.artefacts)
+    private getArtefactViews(sim: Sim): ArtefactView[] {
+        const hero = sim.heroes[this.viewHero] ?? sim.heroes[sim.focus];
+        return sim.artefacts.map(({ def, state, hero: by }) => {
+            const held = hero.artefacts?.find((a) => a.id === def.id);
+            return {
+                id: def.id,
+                name: def.name,
+                description: def.description,
+                iconObjId: def.iconObjId,
+                state:
+                    state === "standing"
+                        ? "standing"
+                        : state === "lost" || by !== hero.index
+                          ? "lost"
+                          : held?.spent || held?.shots === 0
+                            ? "spent"
+                            : "held",
+                shots: held?.shots,
+            };
+        });
     }
 
     // Seconds since the boss on the bar was up, or undefined with none living. Another
@@ -5089,9 +5125,22 @@ export class GameClient implements GameFrameHandler {
                         this.store.toast(event.message, 6000);
                     }
                     break;
+                case "bossStage": {
+                    // A phase's own track, crossfaded to (BossPhasesDef music: Ocellus's
+                    // Ascension)
+                    const track = getEnemy(event.enemyId).boss?.phases?.phases[event.phase - 1]
+                        ?.music;
+                    const music = track && musicFor(track);
+                    if (music) {
+                        this.audio.playMusic(music, PHASE_MUSIC_FADE);
+                    }
+                    if (event.message) {
+                        this.store.toast(tl(event.message), 6000);
+                    }
+                    break;
+                }
                 case "bossRose":
                 case "bossEnraged":
-                case "bossStage":
                     // Bosses that turn up together say so once (Pest Control's
                     // portals, on the first)
                     if (event.message) {
@@ -5176,6 +5225,24 @@ export class GameClient implements GameFrameHandler {
                 case "powerUp":
                     this.store.toast(tl(event.message));
                     break;
+                case "artefact": {
+                    const def = sim.artefacts.find((a) => a.def.id === event.artefactId)?.def;
+                    if (def) {
+                        const name = tl(def.name);
+                        this.store.toast(
+                            event.spared
+                                ? t("toast.artefact_spared", { name })
+                                : event.taken
+                                  ? t("toast.artefact_taken", {
+                                        name,
+                                        description: tl(def.description),
+                                    })
+                                  : t("toast.artefact_lost", { name }),
+                            event.taken && !event.spared ? 6000 : undefined,
+                        );
+                    }
+                    break;
+                }
                 case "notice":
                     if (event.instruction) {
                         this.queueInstruction(tl(event.message));

@@ -347,6 +347,9 @@ export type EnemyDef = {
     // that hero it gives playerHeal a second to, and the boss nothing (Ocellus's Void Siphon,
     // shot down or stood in). Drawn as spotAnim laid along it.
     siphons?: { heal: number; width: number; playerHeal: number; spotAnim?: number };
+    // While it's up, a boss on its map attacks this much quicker: its time between attacks
+    // multiplied by this (Ocellus's Void Augmenter, on hard mode)
+    quickens?: number;
 };
 
 export type EnemySpawnsDef = {
@@ -956,6 +959,8 @@ export type BossAttackDef = {
     light?: LightLook;
     // Only on a raid's expert mode
     expert?: boolean;
+    // Only on hard mode (a fight map's own: Ocellus's Void Augmenter)
+    hard?: boolean;
     // swing: hits around the boss once the windup is done (step away to dodge);
     // projectile: fired where the player stands, so moving dodges it;
     // blast: lands on the spot the player stood on when it was cast;
@@ -1605,6 +1610,9 @@ export type BossIntroDef = {
     // On the screen as it rises
     title: string;
     subtitle?: string;
+    // On the screen first, as what it seems (Ocellus's Hooded Figure), until seconds after it
+    // rises; title and subtitle after
+    before?: { title: string; until: number };
     // Played as the screen goes dark
     darkSound?: number;
     // Tiles from the player it rises, towards the arena's middle
@@ -1674,6 +1682,7 @@ export type BossPhasesDef = {
             seconds?: number;
             seq?: number;
             shout?: string;
+            sound?: number;
             spotAnim?: number;
             impact?: ImpactDef;
             // Seconds in that its new look comes (BossPhasesDef look), playing formSeq (on its
@@ -1689,6 +1698,9 @@ export type BossPhasesDef = {
         };
         // Its walk from this phase, tiles a second (it stood still before: Ocellus with the Blade)
         walk?: number;
+        // The track (MapDef.music's kind of name) the run plays from this phase's threshold on,
+        // crossfaded to (Ocellus's Ascension, from phase 3)
+        music?: string;
         // The floor's rings (Ocellus's Ascension). As its threshold begins, all of the floor
         // farther than radii[0] from the arena's middle falls, from the edge in over obliterate
         // seconds, never to come back, and fallen tiles within it but not of keepLost (what was
@@ -1705,6 +1717,8 @@ export type BossPhasesDef = {
             cause: string;
             spotAnim?: number;
             message?: string;
+            // every on hard mode
+            hardEvery?: number;
         };
         // Up in the air through this phase (BossState.lift): drawn height tiles higher, and taking
         // share of every hit. An anchor (FightAbilityDef.anchor) thrown within reach tiles of the
@@ -2082,7 +2096,49 @@ export type ArenaFeatures = {
         // Played at both mouths as a hero goes through
         passSpotAnim?: number;
     }[];
+    // Artefacts on plinths (Ocellus's islands, ArenaArtefactDef): walked onto, one's the hero's
+    // for the rest of the run, its boon with it. One whose floor group goes first (a boss
+    // devouring it, BossPhasesDef devours) is lost with it, healing that boss heal of its
+    // hitpoints, with shout. None on hard mode unless hard. takenSpotAnim: played where one's
+    // taken
+    artefacts?: {
+        list: ArenaArtefactDef[];
+        heal?: number;
+        shout?: string;
+        hard?: boolean;
+        takenSpotAnim?: number;
+    };
 };
+
+// An artefact of a fight's (ArenaFeatures.artefacts): its loc drawn at x, y (a tile's middle)
+// until it's taken or lost, taken by a hero within reach of it, on the floor group it's lost with.
+// iconObjId: the HUD's icon for it, an item's
+export type ArenaArtefactDef = {
+    id: string;
+    name: string;
+    description: string;
+    locId: number;
+    iconObjId: number;
+    x: number;
+    y: number;
+    group: string;
+    reach: number;
+    // Turned so many quarter turns, as a map's locs are
+    rotation?: number;
+    boon: ArtefactBoon;
+};
+
+// What an artefact gives the hero who takes it, for the rest of the run
+export type ArtefactBoon =
+    // Every warning a boss gives this much longer (Ocellus's Lantern: its light on the void)
+    | { kind: "warn"; seconds: number }
+    // The next hit that would leave them dead leaves them at 1, once (the Mask)
+    | { kind: "spare" }
+    // Their next count shots of their weapons hit times as hard (the Fresnel casing)
+    | { kind: "shots"; count: number; times: number }
+    // The fight's anchor (FightAbilityDef.anchor) reaches reach further and binds stun seconds
+    // longer (the Chainlinks)
+    | { kind: "chain"; reach: number; stun: number };
 
 // How a character fights, for the weapons only their class can find
 export type CombatStyle = "melee" | "ranged" | "magic";
@@ -2553,6 +2609,9 @@ export type CombatGoal =
     // In one run, the fight's button (MapDef.fight.ability) landed on its boss count times;
     // opened: only while the boss's guard was down (BossDef.guard)
     | { kind: "abilityHits"; abilityId: string; count: number; opened?: boolean }
+    // In one run, this many of the map's artefacts (ArenaFeatures.artefacts) taken: never on a
+    // run without them (hard mode's Ocellus)
+    | { kind: "artefacts"; count: number }
     // The Tombs of Amascut: this path cleared, its room and its boss (any of them, without one)
     | { kind: "clearPath"; path?: string }
     // The Tombs of Amascut: this path's puzzle room beaten without a mistake in it (Sim's
@@ -2879,6 +2938,10 @@ export type MapDef = {
         stats?: Partial<Stats>;
         // Played on your own only (a quest's fights): never a co-op room's map
         solo?: boolean;
+        // What its adventurer's weapons hit for here, of what they do in other runs: a fight
+        // tuned to a weapon that's since been strengthened as a reward for other runs keeps its
+        // numbers (Ocellus's Ascension crossbows, half)
+        weaponDamage?: number;
     };
     // How the map's drawn, 1 as the game is and lower darker
     brightness?: number;
@@ -3879,6 +3942,11 @@ export type FloorDef = {
     // regular grid): pillars holding it up, beams between them, and the arena's wall going down
     // round its edge, over a glow far below
     under?: { pillar: number; beam: number; wall: number };
+    // What's far down under a floor, seen through its holes (client/FloorView.ts): one of locs in
+    // each every-by-every cell of the floor, picked and placed in it by the floor's seed, depth
+    // tiles down (between the two), turned any way, tinted (Ocellus's lower Archive: its roots
+    // and fallen shelves). Only near a hole, as under is.
+    below?: { locs: number[]; every: number; depth: [number, number]; tint: number };
     // The light under the floor, in its cracks as tiles tremble and far below (0xRRGGBB)
     glow?: number;
     // How a pattern shows every tile it'll hit from the moment it starts, unless it says

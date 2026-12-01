@@ -4161,9 +4161,17 @@ function DevGodButton({ client }: { client: GameClient }): JSX.Element | null {
         return null;
     }
     return (
-        <button className="ui-button ui-button-small" onClick={() => client.toggleDevGod()}>
-            God mode (dev): {on ? "on" : "off"}
-        </button>
+        <>
+            <button className="ui-button ui-button-small" onClick={() => client.toggleDevGod()}>
+                God mode (dev): {on ? "on" : "off"}
+            </button>
+            {/* A long fight's phases one at a time (Ocellus's): on to the next */}
+            {client.sim?.map.fight && (
+                <button className="ui-button ui-button-small" onClick={() => client.devNextPhase()}>
+                    Next phase (dev)
+                </button>
+            )}
+        </>
     );
 }
 

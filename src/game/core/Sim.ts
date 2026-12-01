@@ -213,6 +213,7 @@ import { TROPHIES, TrophyDef, isEveryTimeTrophy } from "../content/trophies";
 import {
     AkkhaDef,
     ArenaStatue,
+    ArtefactBoon,
     BlessingDef,
     BlessingsDef,
     BoltProcDef,
@@ -317,6 +318,7 @@ import {
 import {
     ActivePowerUp,
     Anchor,
+    ArtefactState,
     BossDischarge,
     BossHand,
     BossIntro,
@@ -1254,6 +1256,9 @@ export type Hero = {
     portalReady?: Map<number, number>;
     // The island (a phase's devours group) they're on, since when, and whether it's begun to go
     island?: { group: string; since: number; going: boolean };
+    // The artefacts they've taken (ArenaFeatures.artefacts), by id: a Mask's spent once it's
+    // spared them, a Fresnel casing's shots counted down
+    artefacts?: { id: string; spent?: boolean; shots?: number }[];
     // What a boss has done to them: dragged across to it (BossAttackDef.onHit),
     // from where they were to where they're going over these ticks
     // (and held there until holdEnd, the boss standing over them)
@@ -2019,6 +2024,10 @@ export class Sim {
     fragments: SoulFragment[] = [];
     fragmentsCaught = 0;
     fragmentsLost = 0;
+    // The map's artefacts (ArenaFeatures.artefacts), each standing, taken (by a hero) or lost (to
+    // its boss) since a tick; none on hard mode unless they say so
+    artefacts: ArtefactState[] = [];
+    artefactsLost = 0;
     // Why a run was lost, when it wasn't to hitpoints (BossPhasesDef rings: Ocellus's Ascension)
     endCause?: string;
     // A floor's groups as sets (floorGroup), and what the portals and charges have done, for the
@@ -2569,6 +2578,11 @@ export class Sim {
         this.hardElites = runBoard ? this.invoked("run_hard_elites") : this.hard;
         this.hardBosses = runBoard ? this.invoked("run_hard_bosses") : this.hard;
         this.clockRate = this.invoked("run_ancient_haste") ? ANCIENT_HASTE : 1;
+        // The map's artefacts on their plinths (none on hard mode, unless they say so)
+        const artefacts = this.map.features?.artefacts;
+        if (artefacts && (!this.hard || artefacts.hard)) {
+            this.artefacts = artefacts.list.map((def) => ({ def, state: "standing", tick: 0 }));
+        }
         const stage = Math.floor(options.stage ?? 0);
         this.stage = Number.isFinite(stage)
             ? Math.max(0, Math.min(stage, (this.map.stages?.length ?? 1) - 1))
@@ -2608,7 +2622,8 @@ export class Sim {
         this.weaponDamageMultipliers = Object.fromEntries(
             WEAPONS.map((weapon) => [
                 `weapon:${weapon.id}`,
-                getWeaponDamageMultiplier(weapon, party.length, this.hardFoes, options.balance),
+                getWeaponDamageMultiplier(weapon, party.length, this.hardFoes, options.balance) *
+                    (this.map.fight?.weaponDamage ?? 1),
             ]),
         );
         this.partyScale = getPartyScale(party.length);
@@ -4226,6 +4241,9 @@ export class Sim {
         }
         if (this.portals.length > 0) {
             this.stepPortals();
+        }
+        if (this.artefacts.length > 0) {
+            this.stepArtefacts();
         }
         if (this.heroes.length > 1) {
             this.stepRevives();
@@ -6020,6 +6038,19 @@ export class Sim {
         }
         if (this.invoked("deadly_prayers")) {
             this.tombsOpenUntil.set(this.hero.index, this.tick + secondsToTicks(1));
+        }
+        // A hit that would leave them dead leaves them at 1, once (ArenaFeatures.artefacts: the
+        // Mask)
+        if (amount >= player.hp && this.hero.artefacts) {
+            const spare = this.boonOf(this.hero, "spare");
+            if (spare && !spare.held.spent && player.hp >= 1) {
+                spare.held.spent = true;
+                amount = Math.max(0, Math.ceil(player.hp) - 1);
+                this.emit(
+                    { type: "artefact", artefactId: spare.held.id, taken: true, spared: true },
+                    true,
+                );
+            }
         }
         player.hp -= amount;
         this.noteLowestHp();
@@ -7881,6 +7912,32 @@ export class Sim {
                 this.bossHit(boss.def.id, boss, melee, damage, false);
             }
         });
+    }
+
+    // Dev only: the boss on the bar brought to its phase's threshold, and on into the next, for
+    // testing a phase of a long fight on its own (a boss fought by its hitpoints). False when
+    // there's no next phase.
+    devNextPhase(): boolean {
+        const boss = this.shownBoss;
+        const phase = boss?.bossState?.phase;
+        const phases = boss?.def.boss?.phases;
+        if (
+            !boss ||
+            boss.dead ||
+            !phase ||
+            !phases ||
+            phases.totems ||
+            phases.by === "shields" ||
+            phase.stage !== "hp" ||
+            phase.pauseEnd !== undefined ||
+            phase.index >= phases.phases.length - 1
+        ) {
+            return false;
+        }
+        boss.hp = this.phaseThreshold(boss, phase) + 1;
+        boss.shieldEnd = 0;
+        this.damageEnemy(boss, boss.maxHp, 0, boss.x, boss.y, 0);
+        return phase.index > 0 || phase.pauseEnd !== undefined;
     }
 
     // Dev only: past a Tombs room to its boss, for testing the boss without the puzzle each time.
@@ -16775,6 +16832,7 @@ export class Sim {
                 !(attack.pattern?.hold && this.tick < (state.ringsUntil ?? 0)) &&
                 !(attack.pattern && napDue) &&
                 (!attack.expert || this.expert) &&
+                (!attack.hard || this.hardBosses) &&
                 (!attack.empowered || state.tempo !== undefined) &&
                 (!attack.phases || !phase || attack.phases.includes(phase.index + 1)) &&
                 // Some only past a share of its hitpoints, or before it (BossAttackDef.whileHp)
@@ -17039,6 +17097,11 @@ export class Sim {
         if (attack.kind === "pattern") {
             windupSeconds *= tempo;
         }
+        // Every warning longer for a party with the light to see it by (ArenaFeatures.artefacts:
+        // the Lantern)
+        if (this.artefacts.length > 0 && windupSeconds > 0) {
+            windupSeconds += this.warnBoon();
+        }
         const player = this.player;
         const startTick = this.tick;
         const landTick = this.clearOfSlam(
@@ -17169,6 +17232,7 @@ export class Sim {
         const usual =
             def.attackInterval *
             tempo *
+            this.quickenedBy(enemy) *
             (state.enraged ? (state.furyTempo ?? ENRAGED_INTERVAL) : 1) *
             (this.hardBosses ? HARD_BOSS_INTERVAL : 1) *
             drowsy;
@@ -18483,7 +18547,15 @@ export class Sim {
 
     // How far the fight's button reaches now: further while the boss's guard is down
     private abilityReach(ability: FightAbilityDef, boss: Enemy): number {
-        return this.isExposed(boss) ? (ability.openReach ?? ability.reach) : ability.reach;
+        const reach = this.isExposed(boss) ? (ability.openReach ?? ability.reach) : ability.reach;
+        // An anchor's chain made longer (ArenaFeatures.artefacts: the Chainlinks)
+        const chain = ability.anchor && this.hero.artefacts && this.boonOf(this.hero, "chain");
+        return reach + (chain ? chain.boon.reach : 0);
+    }
+
+    // How far the fight's button reaches the boss now, for the current hero (the bots' read)
+    abilityReachOf(boss: Enemy): number {
+        return this.ability ? this.abilityReach(this.ability, boss) : 0;
     }
 
     // A button that clears the rule round you (FightAbilityDef.cut) goes off with no boss in reach
@@ -18597,7 +18669,9 @@ export class Sim {
             opened: boss !== undefined && this.isExposed(boss),
         });
         if (boss) {
-            this.dropGuard(boss, anchor.stun, true, ability.name);
+            // Bound longer by a longer chain (ArenaFeatures.artefacts: the Chainlinks)
+            const chain = hero.artefacts && this.boonOf(hero, "chain");
+            this.dropGuard(boss, anchor.stun + (chain ? chain.boon.stun : 0), true, ability.name);
             const state = boss.bossState;
             const held = this.isStunned(boss) ? (state?.stunEnd ?? this.tick) : this.tick;
             thrown.bound = {
@@ -20184,10 +20258,118 @@ export class Sim {
         );
     }
 
+    // ---- Artefacts on their plinths (ArenaFeatures.artefacts) ----
+
+    // Each standing artefact: walked onto by a hero up, it's theirs; its floor gone, it's lost to
+    // the boss that took it
+    private stepArtefacts(): void {
+        const floor = this.floor;
+        for (const artefact of this.artefacts) {
+            if (artefact.state !== "standing") {
+                continue;
+            }
+            const def = artefact.def;
+            const i = floor ? floor.index(Math.floor(def.x), Math.floor(def.y)) : -1;
+            if (i >= 0 && floor!.isGone(i, this.tick)) {
+                this.loseArtefact(artefact);
+                continue;
+            }
+            for (const hero of this.heroes) {
+                const player = hero.player;
+                if (
+                    this.isUp(hero) &&
+                    fm.hypot(player.x - def.x, player.y - def.y) <= def.reach + player.radius
+                ) {
+                    this.takeArtefact(artefact, hero);
+                    break;
+                }
+            }
+        }
+    }
+
+    private takeArtefact(artefact: ArtefactState, hero: Hero): void {
+        const def = artefact.def;
+        artefact.state = "taken";
+        artefact.hero = hero.index;
+        artefact.tick = this.tick;
+        hero.artefacts ??= [];
+        hero.artefacts.push({
+            id: def.id,
+            shots: def.boon.kind === "shots" ? def.boon.count : undefined,
+        });
+        const current = this.hero;
+        this.use(hero);
+        const spotAnim = this.map.features?.artefacts?.takenSpotAnim;
+        if (spotAnim !== undefined) {
+            this.addEffect(spotAnim, def.x, def.y, 0, 40);
+        }
+        this.emit({ type: "artefact", artefactId: def.id, taken: true }, true);
+        this.use(current);
+    }
+
+    // Lost with its floor: the boss fighting on it is healed its share (never past its phase's
+    // top), and says so
+    private loseArtefact(artefact: ArtefactState): void {
+        artefact.state = "lost";
+        artefact.tick = this.tick;
+        this.artefactsLost++;
+        const features = this.map.features?.artefacts;
+        const boss = this.shownBoss;
+        if (boss && !boss.dead && features?.heal) {
+            const top = this.phaseTop(boss);
+            const healed = Math.round(boss.maxHp * features.heal);
+            boss.hp = Math.max(boss.hp, Math.min(top, boss.hp + healed));
+            if (features.shout) {
+                this.emit({ type: "bossShout", enemyUid: boss.uid, text: features.shout });
+            }
+        }
+        this.emit({ type: "artefact", artefactId: artefact.def.id, taken: false });
+    }
+
+    // An artefact's boon of a kind that a hero has, if they've taken one (the first of the kind)
+    private boonOf<K extends ArtefactBoon["kind"]>(
+        hero: Hero,
+        kind: K,
+    ):
+        | { boon: Extract<ArtefactBoon, { kind: K }>; held: NonNullable<Hero["artefacts"]>[number] }
+        | undefined {
+        for (const held of hero.artefacts ?? []) {
+            const def = this.artefacts.find((a) => a.def.id === held.id)?.def;
+            if (def?.boon.kind === kind) {
+                return { boon: def.boon as Extract<ArtefactBoon, { kind: K }>, held };
+            }
+        }
+        return undefined;
+    }
+
+    // How much longer a boss's warnings are for the party (the Lantern's): any hero up's who holds
+    // one, as the fight's solo
+    private warnBoon(): number {
+        let more = 0;
+        for (const hero of this.heroes) {
+            if (hero.artefacts && this.isUp(hero)) {
+                more = Math.max(more, this.boonOf(hero, "warn")?.boon.seconds ?? 0);
+            }
+        }
+        return more;
+    }
+
+    // A shot of the current hero's that hits harder, while their artefact has shots left (the
+    // Fresnel casing's): drawn bigger
+    private empowerShot(projectile: Projectile): void {
+        const shots = this.boonOf(this.hero, "shots");
+        if (!shots || !shots.held.shots) {
+            return;
+        }
+        shots.held.shots--;
+        projectile.damage *= shots.boon.times;
+        projectile.empowered = true;
+    }
+
     // ---- A phase's islands taken at once, and the floor's rings (BossPhasesDef rings) ----
 
     // So many of a phase's devours groups taken at once, for good: none a hero's on first, then
-    // the farthest from them
+    // ones with an artefact still on them (ArenaFeatures.artefacts), then the farthest from them
     private devourAtOnce(
         boss: Enemy,
         phase: BossPhasesDef["phases"][number],
@@ -20212,9 +20394,17 @@ export class Sim {
                     near = Math.min(near, fm.hypot(p.x - middle.x, p.y - middle.y));
                     on ||= this.groupAt([name], p.x, p.y) !== undefined;
                 }
-                return { name, near, on };
+                const relic = this.artefacts.some(
+                    (a) => a.state === "standing" && a.def.group === name,
+                );
+                return { name, near, on, relic };
             })
-            .sort((a, b) => Number(a.on) - Number(b.on) || b.near - a.near);
+            .sort(
+                (a, b) =>
+                    Number(a.on) - Number(b.on) ||
+                    Number(b.relic) - Number(a.relic) ||
+                    b.near - a.near,
+            );
         for (const { name } of scored.slice(0, devour.count)) {
             this.floorAct({ kind: "drop", group: name, forever: true, delay: devour.delay }, boss);
             this.islandsDevoured++;
@@ -20317,7 +20507,7 @@ export class Sim {
             next: 1,
             dueTick:
                 Math.max(from, this.tick + secondsToTicks(rings.obliterate)) +
-                secondsToTicks(rings.every),
+                secondsToTicks(this.ringEvery(rings)),
             taken: [],
             startTick: this.tick,
         };
@@ -20366,7 +20556,24 @@ export class Sim {
         this.ringWarned = undefined;
         this.ringsTaken++;
         rings.next++;
-        rings.dueTick += secondsToTicks(def.every);
+        rings.dueTick += secondsToTicks(this.ringEvery(def));
+    }
+
+    // What its summons up now quicken a boss's attacks by (EnemyDef.quickens: Ocellus's Void
+    // Augmenter), 1 with none
+    private quickenedBy(boss: Enemy): number {
+        let by = 1;
+        for (const enemy of this.enemies) {
+            if (enemy.def.quickens !== undefined && !enemy.dead && enemy.spawnedBy === boss.uid) {
+                by *= enemy.def.quickens;
+            }
+        }
+        return by;
+    }
+
+    // Seconds between the void's rings (BossPhasesDef rings), quicker on hard mode
+    private ringEvery(rings: { every: number; hardEvery?: number }): number {
+        return this.hardBosses && rings.hardEvery !== undefined ? rings.hardEvery : rings.every;
     }
 
     // The floor's run out (BossPhasesDef rings): everyone's taken by the void, and the run's lost
@@ -20396,7 +20603,7 @@ export class Sim {
         if (this.ringWarned) {
             floor.spare(this.ringWarned, this.tick);
             this.ringWarned = undefined;
-            rings.dueTick = this.tick + secondsToTicks(def.every);
+            rings.dueTick = this.tick + secondsToTicks(this.ringEvery(def));
             this.ringsBack++;
             return;
         }
@@ -24948,6 +25155,10 @@ export class Sim {
             );
             if (this.portals.length > 0) {
                 this.aimThroughRift(projectile, target);
+            }
+            // So many shots that hit harder (ArenaFeatures.artefacts: the Fresnel casing)
+            if (this.hero.artefacts) {
+                this.empowerShot(projectile);
             }
             if (siphon) {
                 projectile.siphon = true;

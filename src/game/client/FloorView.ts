@@ -5,7 +5,7 @@ import {
     ActorRenderer,
     NO_TINT,
 } from "../../mapviewer/webgl/actor/ActorRenderer";
-import type { FloorCue, FloorMaterialFxDef, FloorSkinDef } from "../content/types";
+import type { FloorCue, FloorDef, FloorMaterialFxDef, FloorSkinDef } from "../content/types";
 import {
     ArenaFloor,
     FLOOR_EAST,
@@ -971,6 +971,9 @@ export class FloorView {
         if (!near) {
             return;
         }
+        if (floor.def.below) {
+            this.drawBelow(actors, sim, floor, floor.def.below, near);
+        }
         const pillar = under && this.assets.get(getFloorPieceKey(under.pillar));
         const beam = under && this.assets.get(getFloorPieceKey(under.beam));
         const wall = under && this.assets.get(getFloorPieceKey(under.wall));
@@ -1070,6 +1073,57 @@ export class FloorView {
             }
         }
         options.flash = 0;
+        this.reset();
+    }
+
+    // What's far down (FloorDef.below), a piece in each cell that has a hole near its spot: which,
+    // where in the cell, how deep and turned which way all from a hash of the cell and the floor's
+    // seed, so the same cell always shows the same
+    private drawBelow(
+        actors: ActorRenderer,
+        sim: Sim,
+        floor: ArenaFloor,
+        below: NonNullable<FloorDef["below"]>,
+        near: Uint8Array,
+    ): void {
+        const { sizeX, sizeY } = floor;
+        const options = this.options;
+        this.reset();
+        options.tint = below.tint;
+        const ground = sim.grid.getHeight(floor.x0 + 0.5, floor.y0 + 0.5) / 128;
+        const seed = floor.def.seed ?? 0;
+        for (let cy = 0; cy < sizeY; cy += below.every) {
+            for (let cx = 0; cx < sizeX; cx += below.every) {
+                let h = Math.imul((cx * 73856093) ^ (cy * 19349663) ^ seed, 2654435761) >>> 0;
+                const next = () => {
+                    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+                    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+                    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+                };
+                const col = Math.min(sizeX - 1, cx + Math.floor(next() * below.every));
+                const row = Math.min(sizeY - 1, cy + Math.floor(next() * below.every));
+                const locId = below.locs[Math.floor(next() * below.locs.length)];
+                const depth = below.depth[0] + next() * (below.depth[1] - below.depth[0]);
+                const yaw = Math.floor(next() * 2048);
+                if (!near[col + row * sizeX]) {
+                    continue;
+                }
+                const model = this.assets.get(getFloorPieceKey(locId));
+                if (!model) {
+                    continue;
+                }
+                actors.draw(
+                    model,
+                    model.anims[0],
+                    0,
+                    floor.x0 + col + 0.5,
+                    ground + depth,
+                    floor.y0 + row + 0.5,
+                    yaw,
+                    options,
+                );
+            }
+        }
         this.reset();
     }
 

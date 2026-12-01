@@ -1154,18 +1154,23 @@ export class GameAssets {
         for (const locId of wreckLocs) {
             requests.push({ kind: "loc", key: "loc:" + locId, locId, animated: true });
         }
-        // A fight's anchor thrown down (FightAbilityDef.anchor)
+        // A fight's anchor thrown down (FightAbilityDef.anchor), and its artefacts on their stands
+        // (ArenaFeatures.artefacts)
         const anchorLocs = new Set(
-            MAPS.flatMap((map) => map.fight?.ability?.anchor?.locId ?? []).filter(
-                (locId) => !wreckLocs.has(locId),
-            ),
+            MAPS.flatMap((map) => [
+                ...(map.fight?.ability?.anchor ? [map.fight.ability.anchor.locId] : []),
+                ...(map.features?.artefacts?.list.map((artefact) => artefact.locId) ?? []),
+            ]).filter((locId) => !wreckLocs.has(locId)),
         );
         for (const locId of anchorLocs) {
             requests.push({ kind: "loc", key: "loc:" + locId, locId });
         }
         // What's under a floor (the Wardens', as its slabs are)
         for (const map of ALL_MAPS) {
-            for (const locId of Object.values(map.floor?.under ?? {})) {
+            for (const locId of [
+                ...Object.values(map.floor?.under ?? {}),
+                ...(map.floor?.below?.locs ?? []),
+            ]) {
                 requests.push({ kind: "loc", key: getFloorPieceKey(locId), locId });
             }
             for (const skin of map.floor?.skins ?? []) {

@@ -47,6 +47,10 @@ export function getGameSoundIds(): number[] {
         ids.push(boss?.intro?.darkSound ?? -1, boss?.intro?.sound ?? -1);
         ids.push(boss?.phases?.totems?.blastSound ?? -1, boss?.phases?.totems?.chargedSound ?? -1);
         ids.push(boss?.phases?.threshold?.sound ?? -1);
+        // A phase's own threshold (Ocellus's reach, root arm and Obliteration)
+        for (const phase of boss?.phases?.phases ?? []) {
+            ids.push(phase.threshold?.sound ?? -1);
+        }
         ids.push(boss?.guard?.stunSound ?? -1, boss?.guard?.exposeSound ?? -1);
         ids.push(enemy.shot?.sound ?? -1, enemy.shot?.hitSound ?? -1);
     }

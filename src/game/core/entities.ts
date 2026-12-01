@@ -1,5 +1,6 @@
 import type { Rarity } from "../content/rarity";
 import {
+    ArenaArtefactDef,
     ArenaStatue,
     BossAttackDef,
     CasketTier,
@@ -258,6 +259,15 @@ export type SoulFragment = {
     fromY: number;
     startTick: number;
     landTick: number;
+};
+
+// An artefact of the map's (ArenaFeatures.artefacts): standing on its plinth, taken by a hero
+// (by index), or lost with its floor to a boss, since tick
+export type ArtefactState = {
+    def: ArenaArtefactDef;
+    state: "standing" | "taken" | "lost";
+    hero?: number;
+    tick: number;
 };
 
 // A rhythm of a boss's (BossAttackDef.cycle) since startTick: when each player
@@ -752,6 +762,9 @@ export type Projectile = {
     behind?: { enemyUid: number; damage: number };
     // Fired as its weapon's special (WeaponDef.siphon): what it deals heals the player
     siphon?: boolean;
+    // A shot an artefact makes hit harder (ArenaFeatures.artefacts: the Fresnel casing): drawn
+    // bigger
+    empowered?: boolean;
     // Ticks left
     life: number;
     radius: number;
@@ -1404,6 +1417,9 @@ type SimEventBody =
     | { type: "bossShout"; enemyUid: number; text: string }
     // A hero through a portal (Sim.portals), from where they were to where they came out
     | { type: "portal"; x: number; y: number; toX: number; toY: number }
+    // An artefact (ArenaFeatures.artefacts) taken by the current hero, or lost to the boss; a
+    // Mask's that spared them (spared)
+    | { type: "artefact"; artefactId: string; taken: boolean; spared?: boolean }
     // Any enemy said something over its head, with a sound (a polymorphed sheep's "Baa!"), up for
     // seconds if it's not as long as overhead chat
     | {

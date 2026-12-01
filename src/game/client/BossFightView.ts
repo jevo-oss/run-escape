@@ -156,6 +156,12 @@ const HELD_FADE_SECONDS = 1;
 // Its chain: a link this many tiles apart, rising to this many tiles up at the boss
 const CHAIN_GAP = 0.8;
 const CHAIN_HEIGHT = 1.5;
+// An artefact on its stand (ArenaFeatures.artefacts): taken, it rises and fades over so many
+// ticks; lost, it falls with its island into the void
+const ARTEFACT_TAKEN_TICKS = 20;
+const ARTEFACT_RISE = 1.2;
+const ARTEFACT_LOST_TICKS = 30;
+const ARTEFACT_FALL = 8;
 
 // A loc's rotation as the map turns it (a quarter turn west each), as an actor's yaw
 export function locYaw(rotation = 0): number {
@@ -287,6 +293,49 @@ export class BossFightView {
         }
         this.drawAnchors(actors, sim, alpha);
         this.drawPortals(actors, sim, alpha);
+        if (sim.artefacts.length > 0) {
+            this.drawArtefacts(actors, sim, alpha);
+        }
+    }
+
+    // The map's artefacts on their stands (ArenaFeatures.artefacts), until they're taken (up and
+    // gone) or lost (down into the void with their island)
+    private drawArtefacts(actors: ActorRenderer, sim: Sim, alpha: number): void {
+        const now = sim.tick + alpha;
+        for (const artefact of sim.artefacts) {
+            const def = artefact.def;
+            const model = this.assets.get("loc:" + def.locId);
+            if (!model) {
+                continue;
+            }
+            let up = 0;
+            let fade = 1;
+            if (artefact.state === "taken") {
+                const t = (now - artefact.tick) / ARTEFACT_TAKEN_TICKS;
+                if (t >= 1) {
+                    continue;
+                }
+                up = t * ARTEFACT_RISE;
+                fade = 1 - t;
+            } else if (artefact.state === "lost") {
+                const t = (now - artefact.tick) / ARTEFACT_LOST_TICKS;
+                if (t >= 1) {
+                    continue;
+                }
+                up = -t * t * ARTEFACT_FALL;
+                fade = 1 - t;
+            }
+            actors.draw(
+                model,
+                model.anims[0],
+                0,
+                def.x,
+                this.ground(sim, def.x, def.y) - up,
+                def.y,
+                locYaw(def.rotation),
+                fade < 1 ? { scale: 1, alpha: fade } : { scale: 1 },
+            );
+        }
     }
 
     // A spoke's cracks (GroundPatternDef spokes): its spot animation laid down it, end to end and
@@ -1170,6 +1219,9 @@ export class BossFightView {
     drawGround(overlay: Overlay, sim: Sim, alpha: number, now: number, scale: number): void {
         this.drawSquareEdge(overlay, sim, scale);
         this.drawHeld(overlay, sim, alpha, scale);
+        if (sim.artefacts.length > 0) {
+            this.drawArtefactRings(overlay, sim, alpha, scale);
+        }
         this.fadeGaze(overlay, sim, now);
         this.drawReach(overlay, sim, alpha, scale);
         this.flashQuarters(overlay, sim, alpha);
@@ -1260,6 +1312,25 @@ export class BossFightView {
             ctx.strokeStyle = `rgba(140, 240, 120, ${HELD_ALPHA * fade})`;
             ctx.stroke();
             ctx.fillStyle = `rgba(140, 240, 120, ${HELD_FILL * fade})`;
+            ctx.fill();
+        }
+    }
+
+    // A standing artefact's stand (ArenaFeatures.artefacts): a ring of Guthix's green round it on
+    // the floor, breathing, so it's seen as something to walk onto
+    private drawArtefactRings(overlay: Overlay, sim: Sim, alpha: number, scale: number): void {
+        const ctx = overlay.ctx;
+        const breath = 0.5 + 0.5 * Math.sin(((sim.tick + alpha) / TICKS_PER_SECOND) * Math.PI);
+        for (const artefact of sim.artefacts) {
+            if (artefact.state !== "standing") {
+                continue;
+            }
+            const { x, y, reach } = artefact.def;
+            this.traceCircle(overlay, sim, x, y, reach + 0.3, 24);
+            ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+            ctx.strokeStyle = `rgba(156, 240, 138, ${0.45 + 0.35 * breath})`;
+            ctx.stroke();
+            ctx.fillStyle = `rgba(156, 240, 138, ${0.08 + 0.08 * breath})`;
             ctx.fill();
         }
     }
@@ -2129,12 +2200,34 @@ export class BossFightView {
         ctx.fillStyle = dark;
         ctx.fillRect(0, 0, width, height);
 
-        const title = clamp01((tick - intro.riseTick) / FADE_TICKS);
+        const def = intro.def.boss!.intro!;
+        // What it seems first (BossIntroDef.before), fading out as its own name comes
+        const before = def.before;
+        const swap = before ? intro.riseTick + before.until * TICKS_PER_SECOND : intro.riseTick;
+        const title = clamp01((tick - Math.max(intro.riseTick, swap)) / FADE_TICKS);
         const titleFade = Math.min(title, clamp01((intro.endTick - tick) / FADE_TICKS));
+        if (before && tick < swap + FADE_TICKS) {
+            const seemsFade = Math.min(
+                clamp01((tick - intro.riseTick) / FADE_TICKS),
+                clamp01((swap - tick) / FADE_TICKS),
+            );
+            if (seemsFade > 0) {
+                const pixel = Math.max(1, Math.round(scale * 2));
+                ctx.textAlign = "center";
+                ctx.textBaseline = "alphabetic";
+                ctx.globalAlpha = seemsFade;
+                ctx.font = `${20 * pixel}px "OSRS Bold", sans-serif`;
+                const y = height * 0.72;
+                ctx.fillStyle = "#000000";
+                ctx.fillText(tl(before.title), width / 2 + pixel, y + pixel);
+                ctx.fillStyle = look?.subtitle ?? "#e8d0ff";
+                ctx.fillText(tl(before.title), width / 2, y);
+                ctx.globalAlpha = 1;
+            }
+        }
         if (titleFade <= 0) {
             return;
         }
-        const def = intro.def.boss!.intro!;
         const pixel = Math.max(1, Math.round(scale * 2));
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
