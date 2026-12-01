@@ -1,5 +1,5 @@
 {
- "build": "0.39.0-3963c5b7",
+ "build": "0.39.0-50a0b2a0",
  "version": "0.39.0",
  "minLauncher": "1.0.0",
  "minAndroid": "0.0.0",
@@ -13,8 +13,8 @@
    "size": 12988
   },
   {
-   "path": "assets/MapViewerApp-p5-HEAtQ.js",
-   "sha256": "07380bb502ba975f84d8d95fd9357915f97017d10b1cbb44ec27d0862204e13c",
+   "path": "assets/MapViewerApp-Da1oqbg-.js",
+   "sha256": "25966949e7c7c8b0124f2103dea6f1b8e2e96036b287d54a57c5af41b1ef55bb",
    "size": 404160
   },
   {
@@ -88,14 +88,14 @@
    "size": 4150250
   },
   {
-   "path": "assets/index-BNAEbKpz.js",
-   "sha256": "94f4c49952fc8d1591aacac48ad568f4ea4c5f144186f34bc8eb3e73a78fee8f",
-   "size": 4141050
-  },
-  {
    "path": "assets/index-CyaiLs8O.css",
    "sha256": "8f189765b2b7295599ff55e26b66288fb7942bbb9efdadf9d8f9b66e63cc3c6b",
    "size": 196273
+  },
+  {
+   "path": "assets/index-alWfIoeB.js",
+   "sha256": "5e99afa1cf98b660ed841e3e61f8ed0dc269a7f3bcaeeeef9316dcd4ce9de23e",
+   "size": 4140780
   },
   {
    "path": "assets/jszip.min-skSgBP5G.js",
@@ -113,8 +113,8 @@
    "size": 3080949
   },
   {
-   "path": "assets/module-C87A8BgA.js",
-   "sha256": "89a97026b85f5f554d0338d5870d3c553f05cf78085b34b5e7775ca032ea801c",
+   "path": "assets/module-Cs11UH4i.js",
+   "sha256": "3bf6bb2b919f59d17218f19753a5366688b29b805f4d61504e10c9706fa11e4a",
    "size": 21797
   },
   {
@@ -189,7 +189,7 @@
   },
   {
    "path": "build.json",
-   "sha256": "fc48c12b581826f70fe77ea8f2634f6661c3ff4cc0d8ede320dea012cd5791fa",
+   "sha256": "cb61b39365e94072c781e7f8f9eee331e3ab0e220fbd58c899233b3653532388",
    "size": 27
   },
   {
@@ -229,7 +229,7 @@
   },
   {
    "path": "index.html",
-   "sha256": "44e40073900f24ff41113b2d568f6ef73445982d1ae1a3c04cedd8c1b566cad6",
+   "sha256": "8a5f1d83564fe5b093c5e585800345da6014c653210c5370375fa84eac436acf",
    "size": 1626
   },
   {
