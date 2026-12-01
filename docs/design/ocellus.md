@@ -189,6 +189,93 @@ its seams), then gone, and whoever was on it is put on the nearest floor and hur
 (`ArenaFloor`, `Hero.drag`). The floor never cuts the player off from the Heart (`drop.islands`
 false) until phase 4, where the disc is all there is.
 
+### 5.3 The arena rework (2026-12-01)
+
+Dynny's playtest: "The map feels very simple." He approved the plan: the real Fractured Archive's
+crumbling pieces on a richer terrain of our own. The fight's structure (the Heart, four quadrants,
+seams and stones, four islands and their gates, the bridge, phase 4's disc and rings) is as it
+was, so its logic and tests hold.
+
+**The collapse pieces, looked at first** (in the game, on this map, with a throwaway hook:
+`~/assistant/plans/ocellus/collapse-findings.md` and `shots-build-f/collapse-test/`). The
+"5 by 5 rubble chunk" (4331 to 4333) isn't rubble: it's the void's purple cracks bursting over a
+5 by 5 area, empty at its first frame and full at its last (1.2 s), with longer rays on 4332 and 4333. 4334 is a ring of rubble and dust kicking up (2.6k triangles). The cracks (62703 to 62705)
+are dark purple splinters about a tile across; the debris (4346 to 4348) chips of the floor falling
+from above. The Unleash "wedge" (4317 to 4320) is the raid's diagonal void surface, its middle cut
+out, so it doesn't fit our quadrants and isn't used. Nothing in the raid is the floor itself
+breaking: it drops its tiles under these effects, and so do we. Every piece sits on its base at
+the floor's top, its middle its pivot, so the tiles stay through the warning and drop at the
+burst's last frame.
+
+**Built as**, `scaperune/maps/archiveHeart.ts` (`levelAt`, `ARCHIVE_HEART.levels`) and
+`content/archiveHeart.ts`:
+
+- **The plateau and the dais**: everything within 6 tiles of the Heart (each way) is one level,
+  so the phase 4 disc, the Hand's crossing near the Heart and the Blade's line are as they were
+  to walk. The Heart stands three quarters of a tile over it, up stairs on all four sides (a ramp
+  tile each, `FloorDef.levels` ramps) with a landing at each corner, so it's walked round as one.
+- **Broken slabs**: past the plateau the north quadrants are a slab half a tile higher and the
+  south ones half a tile lower, so the room rises to the north as the camera likes. The seams east
+  and west run out at the plateau's level, causeways between them. Each slab meets the plateau
+  and the causeways by a ramp all along its edge. A terrace 10 tiles out north and south is higher
+  still (north) or lower (south), up a ramp along it.
+- **Ragged edges**: tiles on the rim, and here and there one in, broken off (never a seam's, a
+  gate mouth's or a terrace's), mirrored east to west.
+- **Ruins**: one of the Archive's pillars (63200, 752 triangles, four tiles up and six down into
+  the void) on each quadrant, 4 out and 8 north or south, a floor `pillar` drawn by the floor.
+- **Walls**: the real room's straight wall pieces (62927, 62928, 3 by 11, 770 triangles) along
+  the north face on the void a tile out, and sunk 2 tiles along the east and west faces so they
+  don't loom (the map's ground raised or sunk under them).
+- **The islands** are stacks at their own heights (the map's ground: north-east 2.25 tiles up,
+  north-west 1.5, south-east half a tile down, south-west a tile down), their shelves, braziers
+  and gates with them.
+- **The void**: rubble adrift in it round the floor (`FloorDef.drift`, the gap's jump rocks
+  62686 to 62690, 2.5 to 8 tiles down, bobbing), and the lower Archive drawn past the rim from the
+  start (`below.round`), not only through holes; both only near the camera.
+- **The real tile locs**: the floor was already the Archive's tile loc (63207); the plainer one
+  (63224) is now mixed in, as the real floor has both.
+
+**Every fall uses the real collapse** (`FloorDef.collapse`, drawn by `FloorView.drawCollapse`
+from the floor's own falls; the sim never reads it). Blocks are 5 by 5 from the Heart's
+south-west corner. Six or more of a block's tiles going within the same half second go as a
+block: its crack opens across its middle through the warning, the void's burst (4331, or 4332 and
+4333 when 60 or more tiles go at once) grows over it to be full as the tiles drop, and the rubble
+(4334) and the debris (4347) play as they go, at the nearest block going. The tiles fall as
+before, turning, with their chips. The four nearest blocks within 12 tiles are drawn so, on a
+phone too. So an Unleash's quadrant goes as four whole blocks and the part blocks of its edges, the
+Sundering's seams and Obliteration's rings as the blocks they cut through; a tile on its own (his
+earth, a spoke's second crack, a chain) keeps the floor's own crack and fall. The rebuilds (his
+death, an Earth tile back, a stone) come back up as before, at their heights.
+
+**How the terrain plays**:
+
+- **Ramps are the chokes once the Archive breaks.** Before the Sundering everything's joined by
+  ramps (but the terraces, up their own ramps), so the dodges of phases 1 and 2 go any way. Once
+  the seams fall, the stones and the Heart's stairs are the only ways between the quadrants, and a
+  quadrant reaches the Heart by its two stairs and its landing. Ledges count in the floor's pieces
+  (`ArenaFloor.ledgeBetween`), so nothing that splits the floor across a ledge is allowed to fall,
+  and Unleash's cut-off follows the ledges.
+- **The ruins are cover.** A floor pillar already stopped your bolts and his water; it now stops
+  his rifts' bolts (`FloorDef.pillarsStopBullets`) and the Blade's hand (`Sim.handReach`): what's
+  behind a ruin from the Heart is in its shadow, and the hand's strip is drawn only to the ruin, so
+  what's drawn is what's hit. A spoke stops at a pillar too, but the ruins stand between the
+  Rending Charge's spokes, off the diagonals the gates are on (on them, they stood in every test's
+  and the bot's way), so in this fight they don't.
+- **Never trapped**: check-maps, `floorLint` (in one piece but the islands, all of it reached from
+  the start over ramps), the arena's and the fight's tests (the floor never cut into more pieces,
+  the Heart always reached) pass. Tests that walked straight at the Heart now walk up its stairs.
+- **Not done: "the void eats the lowest slabs first" in phase 4.** The disc is on the plateau, one
+  level, so there's nothing lower to take first. A disc of steps (its outer ring lowest) was the
+  plan, but the ledges between them cut the chains' and the Beam's dodges; its rings go by radius,
+  as before. The rest of the room, outside the disc, falls at Obliteration from the edge in.
+- **Tried and dropped**: the first cut had ledges between each slab and the plateau, with three
+  wide ramps, and terraces with three ramps each. The careful bot won 3 of 100 (from 50%) and the
+  reacting bot 0 of 200, nearly all of them dying in phase 2 to the Hand and Rift Volley: the
+  bot's dodges ran into ledges (a person's would too, near the rim). Taking the heights out one at
+  a time: none at all, 43%; only the raised Heart, 25%; no terraces, 15%. Ramps all along the
+  edges, the causeways level and a step of a fifth of a tile walked up as one (`FloorDef.step`,
+  where ramps that don't line up meet) brought it to the numbers in 9.
+
 ## 6. The hero: the Archivist
 
 A fight adventurer (`CharacterDef.only: "ocellus"`), never in the roster, as the Inquisitor and the
@@ -783,6 +870,22 @@ The final table, filling in the targets above:
 | `GATES=never`, careful (200)  | 113 wins, 56%                                                            | wins far less |
 | `GATES=never`, reacting (300) | 1 win, 0.3%                                                              |               |
 
+**With the arena rework** (5.3, 2026-12-01, the same flags, nothing of his retuned): the
+terrain alone took the careful bot into its target and kept the reacting bot in its band.
+
+| Bot (seeds)                  | Before the rework | With it                                                                  |
+| ---------------------------- | ----------------- | ------------------------------------------------------------------------ |
+| `GOD=1` (20)                 | 20 wins, 5:20     | 20 wins, **5:27** on average (4:53 to 5:50); phases 80, 72, 111 and 72 s |
+| Careful (200)                | 99 wins, 50%      | **45 wins, 22.5%** (26 die in phase 2, 120 in phase 3, 9 in phase 4)     |
+| Reacting, `REACT=0.25` (300) | 7 wins, 2.3%      | **3 wins, 1.0%** (183 die in phase 2, 112 in phase 3, 2 in phase 4)      |
+| `ANCHOR=never` (30)          | 0                 | **0**                                                                    |
+
+What costs the careful bot more is phase 3: past the Sundering the quadrants meet only at the
+stones and the Heart's stairs, so kiting him round and leaving a quadrant to Unleash take the
+long way, and phase 2's Hand and Rift Volley a little (the ruins in the way of a dodge, the
+terraces' edges). The careful target (15-25%) is met for the first time; the reacting bot is at
+the bottom of its band, so there's no room to make it harder. Hard mode wasn't re-run.
+
 ### Hard mode
 
 Open once he's beaten, as the other fight maps' are: 1.3 times his hitpoints and damage, and his
@@ -951,6 +1054,14 @@ the start). New beside them: `BossAttackDef.hard`, `EnemyDef.quickens`, `rings.h
 phase's `threshold.sound`, `BossIntroDef.before`, `siphon.back`, `MapDef.fight.weaponDamage`, the
 `artefacts` Combat Achievement goal and `Sim.devNextPhase`.
 
+**Built in the arena rework** (5.3): `FloorDef.levels` (heights and ramps drawn by hand, ramps one
+after another the same way one slope), `FloorDef.step`, ledges in the floor's pieces, cut-offs
+and rebuilds (`ArenaFloor.ledgeBetween`), `FloorDef.collapse` (the Archive's blocks breaking up,
+drawn only), `FloorDef.drift` and `below.round`, `FloorDef.pillarsStopBullets`, a hand and a spoke
+stopped by a floor pillar (`Sim.handReach`, `spokeLength`), the boss view's ground on the floor's
+heights, and the bot's walks and dodges round ledges (`walkVia`, `straightOver`, `openTo`).
+Every other fight's run hash is as it was (each fight map's, seeds 1 and 2, normal and hard).
+
 Co-op: section 15 asks. If it's in, portals need the movement prediction to know them (or to be
 corrected as on ice), each hero's Anchor is their own, Unleash takes the quadrant most of the party
 is on, the fragment is the hero's own, and everything that hits where a player stands goes through
@@ -1012,6 +1123,19 @@ quadrant 42k (its peak), the lower Archive seen through the seams and the fallen
 lower Archive all round it 37k, and the chains 30k. The lower Archive adds 2k to 5k where it's
 seen (its pieces are 300 and 778 triangles, one to every 5 by 5 tiles near a hole). All well under
 69k.
+
+**Measured with the arena rework** (5.3, `frameProbe` at 844 × 390, the phone's camera, one sample
+each): phase 1 at rest 41k, a pair of Rending Charges 47k; phase 2 with a rift open 50k; phase
+3's Sundering 59k (its peak), an Unleash's quadrant through its cracks, burst and crumble 53k,
+56k and 55k; Obliteration sampled as it falls 44k, 44k and 57k, then the disc 42k, a ring shaking
+48k and crumbling 50k; his death with the floor coming back 50k. The first cut was 48k at rest
+and 70k at the Sundering: the raised tiles' sides were drawn down to the void's level all round
+the rim (1.75 tiles of a tile drawn again and again), and the rubble and the lower Archive past
+the edge all round. The sides now go down only to the floor beside them (the rim has its cut
+edge already), and what's round the floor is drawn only near the camera. **The tick** (`TICKS`,
+the sim alone): 0.04 to 0.08 ms on average through each phase; at its peak 2.1 ms as Unleash's
+quadrant falls (5 to 6 ms before: the floor's flow field), 0.3 ms through Obliteration's fall,
+and one-off ticks of 15 ms as he rises and 17 ms as he dies (26 to 28 before).
 
 Busiest by estimate before it was built: phase 2 with two rifts and a gate in view about 35k, phase 3's Unleash with
 holes and the lower Archive 40-50k. Each phase's busiest moment is measured with `frameProbe` at

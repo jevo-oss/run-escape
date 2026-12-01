@@ -8,9 +8,10 @@ the version in the corner).
 ### Added
 
 - Ocellus, the Fractured Archive's final boss, on the Bosses tab, open from the start: a fight
-  of your own on the Archive's Heart, a platform over the void, as the Archivist with the
-  Ascension crossbows and the Anchor, which holds the floor and binds him. Four phases, the floor
-  taken away as he climbs, and Ascension from his third.
+  of your own on the Archive's Heart, a broken platform of terraces and ruins over the void, as
+  the Archivist with the Ascension crossbows and the Anchor, which holds the floor and binds him.
+  Four phases, the floor crumbling away as he climbs the way the real Archive's does, and
+  Ascension from his third.
 - The Archive's islands hold four artefacts, each a boon for the rest of the fight: the Lantern,
   the Mask, the Fresnel casing and the Chainlinks. He devours an island you stay on.
 - Beating Ocellus brings the Ascension crossbows into your runs, and finds Orion, his pet, 1 in
