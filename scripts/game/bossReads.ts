@@ -1268,11 +1268,23 @@ export function bladeFightMove(
     };
     const phase = boss.bossState?.phase;
     const devours = phase ? boss.def.boss?.phases?.phases[phase.index]?.devours : undefined;
-    // On an island: back through its gate, before he devours it, once its rim mouth's clear
+    // On an island: its artefact first, if it's still there and there's time; then back through
+    // its gate, before he devours it, once its rim mouth's clear
     if (islandOf) {
         const gate = sim.portals.find((p) => p.kind === "gate" && p.island === islandOf.group);
         const stayed = (sim.tick - islandOf.since) / TICKS_PER_SECOND;
         const after = devours?.after ?? Infinity;
+        const artefact = sim.artefacts.find(
+            (a) => a.state === "standing" && a.def.group === islandOf.group,
+        );
+        if (
+            artefact &&
+            !islandOf.going &&
+            stayed < after - ISLAND_SPARE - 1 &&
+            !danger(artefact.def.x, artefact.def.y, 0.2)
+        ) {
+            return towards(artefact.def.x, artefact.def.y, 0.1);
+        }
         if (gate && sim.portalUsable(gate)) {
             const out = { x: gate.a.x + gate.a.nx, y: gate.a.y + gate.a.ny };
             const clear = !danger(out.x, out.y, 0.3) && !handDanger(sim, out.x, out.y, 0.4, 0.2);
@@ -1301,6 +1313,13 @@ export function bladeFightMove(
             if (away < GATE_NEAR && away < nearAway - 0.5) {
                 return intoMouth(sim, mouth);
             }
+        }
+    }
+    // An artefact still out on an island: across to it through its gate, while nothing's coming
+    if (gates && !here) {
+        const trip = artefactTrip(sim, boss, danger);
+        if (trip) {
+            return trip;
         }
     }
     if (!blade) {
@@ -1341,6 +1360,64 @@ export function bladeFightMove(
         }
     }
     return undefined;
+}
+
+// How far off a rim gate the bot will set out for an artefact through it (tiles), and how near
+// the end of a phase's hitpoints it won't, there being no time to come back
+const ARTEFACT_TRIP = 16;
+
+// The way to the nearest artefact still on an island (ArenaFeatures.artefacts), through its rim
+// gate: straight to the gate's front over floor that holds and is clear of what's coming, then
+// into it. Not while he's unleashing or a fragment's out, and never into the void: undefined
+// then, or with none to get.
+function artefactTrip(
+    sim: Sim,
+    boss: Enemy,
+    danger: (x: number, y: number, margin: number) => boolean,
+): Point | undefined {
+    if (sim.artefacts.length === 0 || sim.fragments.length > 0) {
+        return undefined;
+    }
+    const windup = boss.bossState?.windup;
+    if (windup?.attack.unleash || windup?.attack.discharge) {
+        return undefined;
+    }
+    const player = sim.player;
+    let best: PortalMouthDef | undefined;
+    let bestAway = ARTEFACT_TRIP;
+    for (const artefact of sim.artefacts) {
+        if (artefact.state !== "standing") {
+            continue;
+        }
+        const gate = sim.portals.find(
+            (p) => p.kind === "gate" && p.island === artefact.def.group && sim.portalUsable(p),
+        );
+        if (!gate) {
+            continue;
+        }
+        const away = Math.hypot(gate.a.x - player.x, gate.a.y - player.y);
+        if (away < bestAway) {
+            best = gate.a;
+            bestAway = away;
+        }
+    }
+    if (!best) {
+        return undefined;
+    }
+    if (bestAway < 1.2) {
+        return intoMouth(sim, best);
+    }
+    const x = best.x + best.nx * 0.6;
+    const y = best.y + best.ny * 0.6;
+    const length = Math.hypot(x - player.x, y - player.y);
+    // The walk there's on floor that holds and clear now, checked every half a tile
+    for (let d = 0.5; d < length; d += 0.5) {
+        const t = d / length;
+        if (danger(player.x + (x - player.x) * t, player.y + (y - player.y) * t, 0.1)) {
+            return undefined;
+        }
+    }
+    return { x: (x - player.x) / length, y: (y - player.y) / length };
 }
 
 // Whether a hand's across a spot about so many seconds from now (a step of a walk there)
@@ -1513,6 +1590,40 @@ function walkHolds(sim: Sim, x: number, y: number): boolean {
     return true;
 }
 
+// Ocellus's Unleash takes the quadrant you stand on as it begins (BossAttackDef.unleash), so
+// while he may still cast one a person stands where they'd least mind losing: a quadrant whose
+// island's gone (its gate leads nowhere) before one whose gate is still a way across. How much
+// further (tiles) a spot on a quadrant worth keeping counts as, in clearSpot's score.
+const KEEP_QUADRANT = 1.5;
+
+// The floor's tiles (indices) the bot would rather Unleash didn't take now, or undefined while he
+// can't unleash: the quadrants whose island still stands
+function keptQuadrants(sim: Sim, boss: Enemy): Set<number> | undefined {
+    const state = boss.bossState;
+    const phase = state?.phase;
+    const unleash = boss.def.boss?.attacks.find((a) => a.unleash)?.unleash;
+    const attack = boss.def.boss?.attacks.find((a) => a.unleash);
+    const floor = sim.floor;
+    if (!phase || !unleash || !attack || !floor || !attack.phases?.includes(phase.index + 1)) {
+        return undefined;
+    }
+    if ((phase.unleashed ?? 0) >= unleash.most) {
+        return undefined;
+    }
+    const kept = new Set<number>();
+    for (const portal of sim.portals) {
+        if (portal.kind !== "gate" || !portal.island || !sim.portalUsable(portal)) {
+            continue;
+        }
+        const i = floor.index(Math.floor(portal.a.x), Math.floor(portal.a.y));
+        const group = unleash.groups.find((g) => floor.layout.groups.get(g)?.includes(i));
+        for (const tile of group ? (floor.layout.groups.get(group) ?? []) : []) {
+            kept.add(tile);
+        }
+    }
+    return kept;
+}
+
 // The nearest spot clear of everything coming, scored by the walk there and how far it is from
 // the ring wanted round the boss (from near to far of his middle)
 function clearSpot(
@@ -1525,6 +1636,8 @@ function clearSpot(
     const player = sim.player;
     let best: Point | undefined;
     let bestScore = Infinity;
+    const kept = keptQuadrants(sim, boss);
+    const floor = sim.floor;
     for (const ring of POCKET_RINGS) {
         for (let k = 0; k < POCKET_TURNS; k++) {
             const angle = (k / POCKET_TURNS) * Math.PI * 2;
@@ -1532,7 +1645,11 @@ function clearSpot(
             const y = player.y + Math.sin(angle) * ring;
             const away = Math.hypot(x - boss.x, y - boss.y);
             const off = away < near ? near - away : away > far ? away - far : 0;
-            const score = ring + off * 2;
+            const keep =
+                kept && floor && kept.has(floor.index(Math.floor(x), Math.floor(y)))
+                    ? KEEP_QUADRANT
+                    : 0;
+            const score = ring + off * 2 + keep;
             if (
                 score >= bestScore ||
                 away < boss.radius + player.radius + 0.3 ||
@@ -1820,7 +1937,8 @@ export function anchorFightMove(sim: Sim, boss: Enemy, gates = true): Point | un
     const open = sim.isExposed(boss);
     // His spokes coming: where they'll be, with the bind in mind if the anchor's ready
     const spokes = sim.hazards.some((h) => h.strip && h.endTick !== -1 && h.landTick >= sim.tick);
-    const reach = (open ? (ability.openReach ?? ability.reach) : ability.reach) - ANCHOR_STAND;
+    // (further with a longer chain: ArenaFeatures.artefacts' Chainlinks)
+    const reach = sim.abilityReachOf(boss) - ANCHOR_STAND;
     // Up over the Heart (phase 4): on the disc, near enough under him for the drag-down
     const lifted = boss.bossState?.lift !== undefined;
     const [near, far] = lifted

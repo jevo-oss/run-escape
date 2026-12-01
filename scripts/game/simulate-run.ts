@@ -2298,6 +2298,14 @@ function runOnce(characterId: string, seed: number, gauntlet?: GauntletFightOpti
                       `${sim.stonesShattered} stone tiles shattered, ${sim.beamHealed} siphoned ` +
                       `(${sim.beamBlocked} s stood in), ${sim.ringsTaken} rings taken, ` +
                       `${sim.ringsBack} back, ${sim.dragDowns} drag-downs` +
+                      (sim.artefacts.length > 0
+                          ? `, artefacts ${
+                                sim.artefacts
+                                    .filter((a) => a.state === "taken")
+                                    .map((a) => a.def.id)
+                                    .join("+") || "none"
+                            } ` + `(${sim.artefactsLost} lost)`
+                          : "") +
                       (sim.endCause ? `, lost to ${sim.endCause}` : "")
                     : ""),
         );
