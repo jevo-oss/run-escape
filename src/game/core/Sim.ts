@@ -20159,7 +20159,7 @@ export class Sim {
                 const reach = siphon.reach + player.radius;
                 if (fm.hypot(player.x - fragment.x, player.y - fragment.y) <= reach) {
                     this.use(hero);
-                    this.heal(fragment.hp);
+                    this.heal(fragment.hp * (siphon.back ?? 1));
                     this.fragmentsCaught++;
                     if (siphon.pickupSpotAnim !== undefined) {
                         this.addEffect(siphon.pickupSpotAnim, player.x, player.y, 0, 40, 0);

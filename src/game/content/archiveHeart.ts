@@ -514,12 +514,13 @@ const HAND_REACH = 14;
 // Phase 2's tempo (its phase's): a pattern's windup is times it, and the rift's is to be 1.2 s
 const BLADE_TEMPO = 0.9;
 
-// The Hand: a line from the Heart's edge to the rim, turning 40 degrees a second all the time, 1.2
-// across (the design's 50 was hit three to nine times a fight by the careful bot). Its notch, 1.8
-// long, goes in and out between 5 and 10 tiles over 8 s: stood in it as the hand comes, it passes
-// over you. Near the Heart its middle moves slower than you (5.7 tiles out, it's at your 4 tiles a
-// second), so you can keep ahead of it there, or stand inside its start by the Blade; at the rim
-// (9.4 a second) it can't be outrun, only crossed by its notch, or left by a gate.
+// The Hand: a line from the Heart's edge to the rim, turning 31 degrees a second all the time, 1.2
+// across (the design's 50 was hit three to nine times a fight by the careful bot, and at 40 it was
+// where the reacting bot died most). Its notch, 1.8 long, goes in and out between 5 and 10 tiles
+// over 8 s: stood in it as the hand comes, it passes over you. Near the Heart its middle moves
+// slower than you (7.4 tiles out, it's at your 4 tiles a second), so you can keep ahead of it
+// there, or stand inside its start by the Blade; at the rim (7.3 a second) it can't be outrun,
+// only crossed by its notch, or left by a gate.
 const THE_HAND: BossAttackDef = {
     name: "The Hand",
     kind: "ground",
@@ -534,7 +535,7 @@ const THE_HAND: BossAttackDef = {
         from: HEART_EDGE,
         reach: HAND_REACH,
         width: 1.2,
-        turn: 40,
+        turn: 31,
         interval: 1,
         notch: { width: 1.8, near: 5, far: 10, period: 8 },
     },
@@ -724,7 +725,7 @@ const UNLEASH: BossAttackDef = {
     range: 999,
     weight: 1.5,
     phases: [3],
-    whileHp: { below: 0.42 },
+    whileHp: { below: 0.48 },
     seq: OCELLUS_SEQS.unleashIn,
     windupSpotAnim: OCELLUS_SPOTS.unleash,
     windupSound: OCELLUS_SOUNDS.unleash,
@@ -745,8 +746,8 @@ const UNLEASH: BossAttackDef = {
 
 // Soul Siphon: his hand out, and half your hitpoints torn out as a fragment, flung to the floor
 // farthest from you (often across a gap, or onto an island through its gate). It drifts back to
-// him at a tile a second: fetch it for your hitpoints back; reaching him, he heals ten times what
-// it held. It can't be dodged, and never takes the last hitpoint.
+// him at a tile and a half a second: fetch it for half of what it held back; reaching him, he
+// heals ten times what it held. It can't be dodged, and never takes the last hitpoint.
 const SOUL_SIPHON: BossAttackDef = {
     name: "Soul Siphon",
     kind: "mark",
@@ -759,6 +760,7 @@ const SOUL_SIPHON: BossAttackDef = {
     seq: OCELLUS_SEQS.soulStart,
     siphon: {
         share: 0.5,
+        back: 0.5,
         groups: [...QUADRANTS, ...ISLANDS, "stones", "seams", "heart"],
         flight: 1,
         drift: 1.5,
@@ -939,7 +941,7 @@ export const OCELLUS_ANCHOR: FightAbilityDef = {
 // Ocellus (16674), the Keeper, on the Heart: four phases by his hitpoints (the design's 7), a full
 // bar each, a pause at each threshold (2.4 s, or the phase's own), each a little quicker. His
 // hitpoints are set by the GOD=1 bot's whole fight (the design's 9).
-export const OCELLUS_HITPOINTS = 28000;
+export const OCELLUS_HITPOINTS = 31000;
 export const OCELLUS_BLADE_ID = "ocellus_blade";
 
 // The Blade's charge (EnemyDef.charge): your bolts give what they'd have hit for, his rift bolts
@@ -1082,7 +1084,7 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
             phases: {
                 phases: [
                     {
-                        until: 0.72,
+                        until: 0.75,
                         status: "The Keeper",
                         opener: "The seal",
                         look: {
@@ -1093,7 +1095,7 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                     },
                     // He reaches into the Heart, and the Blade comes up out of it; the gates light
                     {
-                        until: 0.44,
+                        until: 0.5,
                         status: "The Blade",
                         tempo: BLADE_TEMPO,
                         look: { variant: 1, idleSeq: OCELLUS_SEQS.reachingIdle },
@@ -1109,7 +1111,7 @@ export const OCELLUS_ENEMIES: EnemyDef[] = [
                         stands: OCELLUS_BLADE_ID,
                         hands: [
                             { attack: "The Hand" },
-                            { attack: "The Hand", turn: 180, below: 0.55 },
+                            { attack: "The Hand", turn: 180, below: 0.63 },
                         ],
                         devours: ISLANDS_DEVOURED,
                     },

@@ -853,7 +853,9 @@ export const MAPS: MapDef[] = [
         // to the Archivist with the shop's every upgrade (docs/design/ocellus.md, 9)
         difficulty: { hp: 1, damage: 1 },
         hits: OCELLUS_HITS,
-        hard: { hp: 1.3, damage: 1.3 },
+        // Harder hits than most fights' hard mode: at 1.3 the careful bot still won one in
+        // twelve (docs/design/ocellus.md, 9)
+        hard: { hp: 1.3, damage: 1.5 },
         waves: [],
         events: [{ at: 0, kind: "finalBoss", enemyId: OCELLUS_ID, hp: OCELLUS_HITPOINTS }],
         finalBossWarning: "",

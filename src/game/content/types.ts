@@ -1424,8 +1424,10 @@ export type BossAttackDef = {
     // boss at drift tiles a second: walked into, it heals them what it held; reaching the boss,
     // it heals the boss heal times that. Drawn as spotAnim, flightSpotAnim flying, and
     // pickupSpotAnim / bossSpotAnim where it's caught (Ocellus's Soul Siphon). It can't be dodged.
+    // back: the share of what it held that walking into it gives back (all of it when unset)
     siphon?: {
         share: number;
+        back?: number;
         groups: string[];
         flight: number;
         drift: number;

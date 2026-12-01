@@ -276,7 +276,7 @@ const tileOf = (sim: Sim, x: number, y: number) => sim.floor!.index(Math.floor(x
 describe("Ocellus, phase 1", () => {
     test("four phases by his hitpoints, a full bar each, a pause between", () => {
         const phases = ocellus().boss!.phases!;
-        expect(phases.phases.map((p) => p.until)).toEqual([0.72, 0.44, 0.14, undefined]);
+        expect(phases.phases.map((p) => p.until)).toEqual([0.75, 0.5, 0.14, undefined]);
         expect(phases.barPerPhase).toBe(true);
         expect(phases.threshold?.seconds).toBe(2.4);
         expect(ocellus().hp).toBe(OCELLUS_HITPOINTS);
@@ -773,7 +773,7 @@ describe("Ocellus, phase 2", () => {
         const sim = createSim();
         const boss = startFight(sim);
         expect(boss.variant).toBe(0);
-        boss.hp = Math.round(boss.maxHp * 0.72) + 1;
+        boss.hp = Math.round(boss.maxHp * 0.75) + 1;
         sim.damageEnemy(boss, 50, 0, boss.x, boss.y, 0);
         expect(boss.variant).toBe(1);
         expect(boss.attackSeq).toBe(ocellus().boss!.phases!.phases[1].threshold!.seq);
@@ -811,7 +811,7 @@ describe("Ocellus, phase 2", () => {
         }
     });
 
-    test("the Hand turns 40 degrees a second from the Heart's edge to the rim, 7 once a second", () => {
+    test("the Hand turns 31 degrees a second from the Heart's edge to the rim, 7 once a second", () => {
         const sim = createSim();
         const boss = startFight(sim);
         toPhase(sim, boss, 2);
@@ -871,12 +871,12 @@ describe("Ocellus, phase 2", () => {
         expect(radius * TURN).toBeLessThan(4);
     });
 
-    test("a second hand opposite from 55%", () => {
+    test("a second hand opposite from 63%", () => {
         const sim = createSim();
         const boss = startFight(sim);
         toPhase(sim, boss, 2);
         expect(sim.hands).toHaveLength(1);
-        boss.hp = Math.round(boss.maxHp * 0.55);
+        boss.hp = Math.round(boss.maxHp * 0.63);
         run(sim, 0.1);
         expect(sim.hands).toHaveLength(2);
         const [one, two] = sim.hands;
@@ -1542,7 +1542,7 @@ describe("Ocellus, phase 3", () => {
         expect(floor.cutOff([], [...heart, ...islands])).toEqual([]);
     });
 
-    test("Soul Siphon: half your hitpoints into a fragment, flung far; fetched, it's yours again", () => {
+    test("Soul Siphon: half your hitpoints into a fragment, flung far; fetched, half of it back", () => {
         const sim = createSim();
         const boss = startFight(sim);
         toLatePhase(sim, boss, 3);
@@ -1562,7 +1562,11 @@ describe("Ocellus, phase 3", () => {
         place(sim, fragment.x, fragment.y);
         run(sim, 0.05);
         expect(sim.fragments).toHaveLength(0);
-        expect(sim.player.hp).toBe(hp);
+        const torn = Math.floor(hp / 2);
+        expect(sim.player.hp).toBeCloseTo(
+            hp - torn + torn * attackNamed("Soul Siphon").siphon!.back!,
+            5,
+        );
         expect(sim.fragmentsCaught).toBe(1);
     });
 
