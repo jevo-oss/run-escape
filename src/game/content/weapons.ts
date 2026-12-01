@@ -1,6 +1,6 @@
 import { tr } from "../i18n";
 import { DamageKind } from "./damageKinds";
-import { ASCENSION_CROSSBOWS, ASCENSION_CROSSBOWS_ID } from "./ocellus";
+import { ASCENSION_CROSSBOWS, ASCENSION_CROSSBOWS_ID, OCELLUS_ID } from "./ocellus";
 import { CombatStyle, ProjectileLook, SpecialAttackDef, WeaponDef, WeaponLevel } from "./types";
 
 // Builds a weapon's level table from its first level and what each later level
@@ -2397,8 +2397,10 @@ export const WEAPONS: WeaponDef[] = [
     },
     {
         // The Archivist's, against Ocellus (content/ocellus.ts): the Fractured Archive's own pair,
-        // fired from the left and the right in turn. Only his, for now: a reward for beating
-        // Ocellus, for other runs, is a later step of the fight (docs/design/ocellus.md, 15).
+        // fired from the left and the right in turn. Beating him brings them into other runs
+        // (Dynny's answer, docs/design/ocellus.md 15), as Kree'arra brings the Armadyl crossbow:
+        // at the top a little under it on one target, with two enemies pierced. His fight hits
+        // for half this (MapDef.fight weaponDamage), as it was tuned.
         id: ASCENSION_CROSSBOWS_ID,
         name: "Ascension crossbows",
         kind: "missile",
@@ -2414,10 +2416,10 @@ export const WEAPONS: WeaponDef[] = [
         hitSound: -1,
         rarity: "rare",
         style: "ranged",
-        pickOnly: true,
+        unlock: { kind: "killBoss", mapId: OCELLUS_ID, enemyId: OCELLUS_ID },
         levels: levels(
             {
-                damage: 16,
+                damage: 32,
                 cooldown: 0.8,
                 amount: 1,
                 area: 0,
@@ -2430,10 +2432,10 @@ export const WEAPONS: WeaponDef[] = [
                 // flight graphic (4437) is the plain bolt in the same teal, too small to see
                 projectileObjId: ASCENSION_CROSSBOWS.boltItem,
             },
-            { damage: 19, description: "+3 damage." },
+            { damage: 38, description: "+6 damage." },
             { cooldown: 0.7, description: "Fires a little faster." },
             { pierce: 2, description: "Bolts pass through one more enemy." },
-            { damage: 23, description: "+4 damage." },
+            { damage: 46, description: "+8 damage." },
         ),
     },
     {
