@@ -1,5 +1,5 @@
 {
- "build": "0.39.0-d2d64046",
+ "build": "0.39.0-7cc8d851",
  "version": "0.39.0",
  "minLauncher": "1.0.0",
  "minAndroid": "0.0.0",
@@ -8,8 +8,8 @@
  "cloudSaveUrl": "",
  "files": [
   {
-   "path": "assets/MapViewerApp-C5AiPKCV.js",
-   "sha256": "5522f25a9eca8f3a1479cf3598257c67b27263a763d39f1e843ca5ad20f3cb92",
+   "path": "assets/MapViewerApp-B5XNuI80.js",
+   "sha256": "2cf58896a3d2cbf9c8b830832a439eeffdc3afb3530d948984af1cc8225bdd7f",
    "size": 404160
   },
   {
@@ -88,9 +88,9 @@
    "size": 4150250
   },
   {
-   "path": "assets/index-COmGp98x.js",
-   "sha256": "bd8aaee4179474e741b4f8f3f43905913078fc0edbcebbcf892585328be016b0",
-   "size": 4141954
+   "path": "assets/index-BsNs65-Z.js",
+   "sha256": "9385a18a7bfd883299735733a74889bd10fce4adf0ade843760876466ee0c0e4",
+   "size": 4143656
   },
   {
    "path": "assets/index-DWFUH2bs.css",
@@ -113,14 +113,14 @@
    "size": 3080949
   },
   {
-   "path": "assets/module-Dg1F2AW4.js",
-   "sha256": "63fe6e3454036685af497530449c5206b1e815b441dde809de6036b68da877b7",
-   "size": 21797
-  },
-  {
    "path": "assets/module-EpuiolaO.js",
    "sha256": "e9dced8899c8bd3d38c8d596492d8f0d857e0f99952ae94ca3f0d47dd43a6042",
    "size": 21521
+  },
+  {
+   "path": "assets/module-dQ49l_wi.js",
+   "sha256": "d0d5e07cf6b7a29c5e96f5f94843379cd182a15d0c128e54991580eba347c4f1",
+   "size": 21797
   },
   {
    "path": "assets/module-yzz5kVyQ.wasm",
@@ -189,7 +189,7 @@
   },
   {
    "path": "build.json",
-   "sha256": "21ec65a1bde097d612614fb2a1d929354be487b6e9dc2c519f90c44657d3dcdb",
+   "sha256": "05ee7cf40ea5d7dc542f2a0f6d532f46e91a7e7fc26fab671932822905d39e75",
    "size": 27
   },
   {
@@ -229,8 +229,8 @@
   },
   {
    "path": "index.html",
-   "sha256": "3aaa8d116eb5d47e132254d8b9801b20fc75f48aea8d372d306bfa927a927491",
-   "size": 1820
+   "sha256": "1082ac529c0c8690b62d0e90f21f06d4f8b21648d51ad7da91992e81adbe2994",
+   "size": 1638
   },
   {
    "path": "manifest.webmanifest",
