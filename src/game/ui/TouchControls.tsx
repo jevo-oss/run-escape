@@ -117,9 +117,34 @@ export const TouchControls = memo(function TouchControls({
             stick.clear();
             draw();
         };
+        // Release only this finger: a later event may miss the zone once iOS
+        // has dropped pointer capture (a HUD tap). Do not preventDefault.
+        const onUp = (event: PointerEvent) => {
+            stick.up(event.pointerId);
+            draw();
+        };
+        const onHidden = () => {
+            if (document.visibilityState !== "visible") {
+                letGo();
+            }
+        };
         window.addEventListener("blur", letGo);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+        window.addEventListener("lostpointercapture", onUp);
+        window.addEventListener("touchcancel", letGo);
+        window.addEventListener("resize", letGo);
+        window.addEventListener("orientationchange", letGo);
+        document.addEventListener("visibilitychange", onHidden);
         return () => {
             window.removeEventListener("blur", letGo);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            window.removeEventListener("lostpointercapture", onUp);
+            window.removeEventListener("touchcancel", letGo);
+            window.removeEventListener("resize", letGo);
+            window.removeEventListener("orientationchange", letGo);
+            document.removeEventListener("visibilitychange", onHidden);
             letGo();
         };
     }, [stick, draw]);
@@ -142,6 +167,10 @@ export const TouchControls = memo(function TouchControls({
                     draw();
                 }}
                 onPointerCancel={(e) => {
+                    stick.up(e.pointerId);
+                    draw();
+                }}
+                onLostPointerCapture={(e) => {
                     stick.up(e.pointerId);
                     draw();
                 }}
