@@ -22,7 +22,13 @@ import { isCoarsePointer } from "../../util/DeviceUtil";
 import { APP_VIEWPORT_EVENT, viewportHeight, viewportWidth } from "../../util/viewport";
 import { describeBlessed } from "../client/BlessingViews";
 import { cloudKeepsCopy } from "../client/CloudSave";
-import { FRAME_RATES, FrameRate, GAME_SPEEDS, formatGameSpeed } from "../client/DisplaySettings";
+import {
+    FRAME_RATES,
+    FrameRate,
+    GAME_SPEEDS,
+    StartWeapon,
+    formatGameSpeed,
+} from "../client/DisplaySettings";
 import type { GameClient } from "../client/GameClient";
 import { padLabel } from "../client/GamePad";
 import {
@@ -1453,7 +1459,10 @@ function CharacterScreen({ ui, client }: ScreenProps): JSX.Element {
     );
     const modes = map.tombs ? (
         // The Tombs go by their invocations instead of endless and hard mode
-        <InvocationsButton ui={ui} onOpen={() => setBoard(true)} />
+        <>
+            <InvocationsButton ui={ui} onOpen={() => setBoard(true)} />
+            <StartWeaponSwitch ui={ui} client={client} />
+        </>
     ) : (
         <>
             {/* The invocations first, as in a co-op room's bar */}
@@ -1468,6 +1477,7 @@ function CharacterScreen({ ui, client }: ScreenProps): JSX.Element {
             {!map.raid && <EndlessSwitch ui={ui} client={client} />}
             <HardSwitch ui={ui} client={client} />
             {expertShown && <ExpertSwitch ui={ui} client={client} />}
+            <StartWeaponSwitch ui={ui} client={client} />
         </>
     );
     const back = (
@@ -1811,6 +1821,45 @@ function RaidObjective({
                 </div>
             )}
         </div>
+    );
+}
+
+// An extra raid weapon to start with, besides the adventurer's own. Cycles none / tbow /
+// scythe / shadow, and is kept in display settings for the next run.
+const START_WEAPON_LABEL: Record<StartWeapon, string> = {
+    "": "ui.start_weapon.none",
+    twisted_bow: "ui.start_weapon.twisted_bow",
+    scythe_of_vitur: "ui.start_weapon.scythe_of_vitur",
+    tumekens_shadow: "ui.start_weapon.tumekens_shadow",
+};
+
+function StartWeaponSwitch({ ui, client }: ScreenProps): JSX.Element {
+    const id = ui.display.startWeapon;
+    const label = tr(START_WEAPON_LABEL[id] ?? START_WEAPON_LABEL[""], id ? id : "None");
+    return (
+        <button
+            className="ui-button ui-mode-switch ui-start-weapon"
+            aria-label={tr("ui.start_weapon.name", "Start weapon")}
+            title={tr(
+                "ui.start_weapon.tooltip",
+                "Start the run with this weapon as well as your adventurer's. Saved for next time.",
+            )}
+            onClick={(e) => {
+                client.cycleStartWeapon();
+                releaseFocus(e);
+            }}
+        >
+            <span className="ui-mode-switch-name">
+                {tr("ui.start_weapon.name", "Start weapon")}
+            </span>
+            <span
+                className={
+                    "ui-mode-switch-state" + (id ? " ui-mode-switch-on" : " ui-mode-switch-off")
+                }
+            >
+                {label}
+            </span>
+        </button>
     );
 }
 

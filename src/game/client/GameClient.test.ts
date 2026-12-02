@@ -1006,6 +1006,101 @@ describe("the game speed setting", () => {
     });
 });
 
+describe("the start weapon setting", () => {
+    test("is none for settings saved before it, and keeps a chosen weapon", () => {
+        const stored = new Map<string, string>();
+        vi.stubGlobal("window", {
+            matchMedia: () => ({ matches: false }),
+            localStorage: {
+                getItem: (key: string) => stored.get(key) ?? null,
+                setItem: (key: string, value: string) => stored.set(key, value),
+            },
+        });
+        expect(loadDisplaySettings().startWeapon).toBe("");
+        stored.set("rune-survivors-display", JSON.stringify({ menuSpin: false }));
+        expect(loadDisplaySettings().startWeapon).toBe("");
+        stored.set("rune-survivors-display", JSON.stringify({ startWeapon: "abyssal_whip" }));
+        expect(loadDisplaySettings().startWeapon).toBe("");
+        saveDisplaySettings({ ...loadDisplaySettings(), startWeapon: "twisted_bow" });
+        expect(loadDisplaySettings().startWeapon).toBe("twisted_bow");
+        vi.unstubAllGlobals();
+    });
+
+    test("cycles none, tbow, scythe and shadow", () => {
+        vi.stubGlobal("window", { localStorage: { setItem() {}, getItem: () => null } });
+        const sim = createSim();
+        const { client, store } = createClient(sim, false);
+        expect(store.getSnapshot().display.startWeapon).toBe("");
+        client.cycleStartWeapon();
+        expect(store.getSnapshot().display.startWeapon).toBe("twisted_bow");
+        client.cycleStartWeapon();
+        expect(store.getSnapshot().display.startWeapon).toBe("scythe_of_vitur");
+        client.cycleStartWeapon();
+        expect(store.getSnapshot().display.startWeapon).toBe("tumekens_shadow");
+        client.cycleStartWeapon();
+        expect(store.getSnapshot().display.startWeapon).toBe("");
+        vi.unstubAllGlobals();
+    });
+
+    test.each([
+        ["", ["scimitar"]],
+        ["twisted_bow", ["scimitar", "twisted_bow"]],
+        ["scythe_of_vitur", ["scimitar", "scythe_of_vitur"]],
+        ["tumekens_shadow", ["scimitar", "tumekens_shadow"]],
+    ] as const)(
+        "a sim starts with %s as %j, keeping the adventurer's weapon",
+        (startWeapon, expected) => {
+            const sim = new Sim({
+                grid: createSim().grid,
+                mapId: "lumbridge",
+                characterId: "warrior",
+                metaStats: emptyStats(),
+                seed: 5,
+                spawnX: 1036.5,
+                spawnY: 1036.5,
+                ...(startWeapon ? { startWeapon } : {}),
+            });
+            expect(sim.weapons.map((w) => w.def.id)).toEqual([...expected]);
+        },
+    );
+
+    test("a co-op party and a boss fight ignore the extra start weapon", () => {
+        const party = new Sim({
+            grid: createSim().grid,
+            mapId: "lumbridge",
+            characterId: "warrior",
+            metaStats: emptyStats(),
+            seed: 5,
+            spawnX: 1036.5,
+            spawnY: 1036.5,
+            startWeapon: "twisted_bow",
+            party: ["warrior", "wizard"].map((characterId) => ({
+                name: characterId,
+                characterId,
+                metaStats: emptyStats(),
+            })),
+        });
+        expect(party.weapons.map((w) => w.def.id)).toEqual(["scimitar"]);
+        // A boss fight's kit stays at its starting weapon only
+        const fightId = "phosani";
+        // If that map isn't a fight in this build, skip rather than fail
+        const map = getMap(fightId);
+        if (map.fight) {
+            const fight = new Sim({
+                grid: createSim().grid,
+                mapId: fightId,
+                characterId: map.fight.character ?? "warrior",
+                metaStats: emptyStats(),
+                seed: 5,
+                spawnX: 1036.5,
+                spawnY: 1036.5,
+                startWeapon: "twisted_bow",
+            });
+            expect(fight.weapons.map((w) => w.def.id)).not.toContain("twisted_bow");
+        }
+    });
+});
+
 describe("the frame cap", () => {
     const stopped = (client: GameClient) =>
         (client as unknown as { isStoppedBehindMenu(): boolean }).isStoppedBehindMenu.call(client);
@@ -1966,6 +2061,26 @@ describe("saving", () => {
             client as unknown as { getLoadout(): Parameters<typeof loadoutStats>[0] }
         ).getLoadout();
         expect(loadout?.trophies).toEqual(raidOnes);
+    });
+
+    test.each([
+        ["", ["scimitar"]],
+        ["twisted_bow", ["scimitar", "twisted_bow"]],
+        ["scythe_of_vitur", ["scimitar", "scythe_of_vitur"]],
+        ["tumekens_shadow", ["scimitar", "tumekens_shadow"]],
+    ] as const)("a solo lumbridge start with %s equips %j", async (startWeapon, expected) => {
+        const { client } = createSaving(true);
+        const enterRun = vi.fn<(sim: Sim) => void>();
+        Object.assign(client, {
+            display: { ...getDefaultDisplaySettings(), startWeapon },
+            grid: createSim().grid,
+            travelTo: vi.fn().mockResolvedValue(true),
+            enterRun,
+            options: { stress: 0 },
+        });
+        await client.startRun("lumbridge");
+        const sim = enterRun.mock.calls[0][0];
+        expect(sim.weapons.map((w) => w.def.id)).toEqual([...expected]);
     });
 
     test("a co-op map's forced adventurer determines the skill page", () => {

@@ -39,6 +39,8 @@ export type DisplaySettings = {
     frameRate: FrameRate;
     // How fast a solo run's simulation plays (GameClient.update). Co-op stays at 1x.
     gameSpeed: GameSpeed;
+    // An extra weapon to start a solo run with, besides the adventurer's own. Empty is none.
+    startWeapon: StartWeapon;
 };
 
 // auto: 60 on a touch screen, every frame the screen shows otherwise
@@ -56,6 +58,15 @@ export function formatGameSpeed(speed: GameSpeed): string {
 export function nextGameSpeed(speed: GameSpeed): GameSpeed {
     const index = GAME_SPEEDS.indexOf(speed);
     return GAME_SPEEDS[(index < 0 ? 0 : index + 1) % GAME_SPEEDS.length];
+}
+
+// Extra starting weapons on the run-setup screen. Empty is a normal start.
+export const START_WEAPONS = ["", "twisted_bow", "scythe_of_vitur", "tumekens_shadow"] as const;
+export type StartWeapon = (typeof START_WEAPONS)[number];
+
+export function nextStartWeapon(current: StartWeapon): StartWeapon {
+    const index = START_WEAPONS.indexOf(current);
+    return START_WEAPONS[(index < 0 ? 0 : index + 1) % START_WEAPONS.length];
 }
 
 // The title screen and a solo run stopped for a menu: only the scenery moves
@@ -102,6 +113,7 @@ export function getDefaultDisplaySettings(): DisplaySettings {
         runStats: true,
         frameRate: "auto",
         gameSpeed: 1,
+        startWeapon: "",
     };
 }
 
@@ -162,6 +174,9 @@ export function loadDisplaySettings(): DisplaySettings {
             }
             if (GAME_SPEEDS.includes(data.gameSpeed)) {
                 settings.gameSpeed = data.gameSpeed;
+            }
+            if (START_WEAPONS.includes(data.startWeapon)) {
+                settings.startWeapon = data.startWeapon;
             }
         }
     } catch (e) {}

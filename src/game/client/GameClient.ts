@@ -203,10 +203,12 @@ import {
     DisplaySettings,
     FrameRate,
     GameSpeed,
+    StartWeapon,
     formatGameSpeed,
     frameCap,
     loadDisplaySettings,
     nextGameSpeed,
+    nextStartWeapon,
     saveDisplaySettings,
 } from "./DisplaySettings";
 import {
@@ -2436,6 +2438,15 @@ export class GameClient implements GameFrameHandler {
         this.store.toast(t("toast.game_speed", { speed: formatGameSpeed(gameSpeed) }), 2000);
     }
 
+    // An extra weapon to start a solo run with (run-setup screen). Empty is none.
+    setStartWeapon(startWeapon: StartWeapon): void {
+        this.setDisplay({ startWeapon });
+    }
+
+    cycleStartWeapon(): void {
+        this.setDisplay({ startWeapon: nextStartWeapon(this.display.startWeapon) });
+    }
+
     // The phone HUD's zoom slider: 0 is as far out as the wheel goes, 100 as close in
     setCameraZoom(zoom: number): void {
         if (this.sim) {
@@ -2811,6 +2822,7 @@ export class GameClient implements GameFrameHandler {
                 : forced
                   ? { invasion: forced }
                   : undefined,
+            ...(plain && this.display?.startWeapon ? { startWeapon: this.display.startWeapon } : {}),
         });
         for (let i = 0; i < this.options.stress; i++) {
             sim.spawnEnemy(getEnemy("goblin"), "normal");

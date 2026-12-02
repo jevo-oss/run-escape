@@ -919,6 +919,9 @@ export type SimOptions = {
     // An Awakener's orb spent on the map's final boss (AWAKENED): only on a campaign map's
     // survival run, not endless
     awakened?: boolean;
+    // An extra weapon at the start (the player's start-weapon setting). Ignored in co-op
+    // (party) and on a boss fight's fixed kit.
+    startWeapon?: string;
 };
 
 export type SimTesting = {
@@ -2525,6 +2528,15 @@ export class Sim {
         for (const hero of this.heroes) {
             this.use(hero);
             this.addWeapon(getCharacter(hero.characterId).startingWeapon);
+            // A picked extra starting weapon, solo only: not a co-op party or a fight's kit
+            if (
+                options.startWeapon &&
+                !options.party &&
+                !this.map.fight &&
+                options.startWeapon !== getCharacter(hero.characterId).startingWeapon
+            ) {
+                this.addWeapon(options.startWeapon);
+            }
             this.grimoire();
             // A boss fight's kit: the weapon at its level, and nothing more ever
             if (this.map.fight) {
