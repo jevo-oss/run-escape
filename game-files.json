@@ -1,5 +1,5 @@
 {
- "build": "0.39.0-50a0b2a0",
+ "build": "0.39.0-d2d64046",
  "version": "0.39.0",
  "minLauncher": "1.0.0",
  "minAndroid": "0.0.0",
@@ -8,14 +8,14 @@
  "cloudSaveUrl": "",
  "files": [
   {
+   "path": "assets/MapViewerApp-C5AiPKCV.js",
+   "sha256": "5522f25a9eca8f3a1479cf3598257c67b27263a763d39f1e843ca5ad20f3cb92",
+   "size": 404160
+  },
+  {
    "path": "assets/MapViewerApp-CQvNz_OV.css",
    "sha256": "0c3b6373b96e25c437a9df7482d9bf0eb0913e755cfb399da143031d070c2895",
    "size": 12988
-  },
-  {
-   "path": "assets/MapViewerApp-Da1oqbg-.js",
-   "sha256": "25966949e7c7c8b0124f2103dea6f1b8e2e96036b287d54a57c5af41b1ef55bb",
-   "size": 404160
   },
   {
    "path": "assets/RenderDataWorker-DCIJ05M-.js",
@@ -88,14 +88,14 @@
    "size": 4150250
   },
   {
-   "path": "assets/index-CyaiLs8O.css",
-   "sha256": "8f189765b2b7295599ff55e26b66288fb7942bbb9efdadf9d8f9b66e63cc3c6b",
-   "size": 196273
+   "path": "assets/index-COmGp98x.js",
+   "sha256": "bd8aaee4179474e741b4f8f3f43905913078fc0edbcebbcf892585328be016b0",
+   "size": 4141954
   },
   {
-   "path": "assets/index-alWfIoeB.js",
-   "sha256": "5e99afa1cf98b660ed841e3e61f8ed0dc269a7f3bcaeeeef9316dcd4ce9de23e",
-   "size": 4140780
+   "path": "assets/index-DWFUH2bs.css",
+   "sha256": "4e244406e1ec2051d6349e4da4311c79d093459264d9ae0f6ab69044e02154dd",
+   "size": 196373
   },
   {
    "path": "assets/jszip.min-skSgBP5G.js",
@@ -113,8 +113,8 @@
    "size": 3080949
   },
   {
-   "path": "assets/module-Cs11UH4i.js",
-   "sha256": "3bf6bb2b919f59d17218f19753a5366688b29b805f4d61504e10c9706fa11e4a",
+   "path": "assets/module-Dg1F2AW4.js",
+   "sha256": "63fe6e3454036685af497530449c5206b1e815b441dde809de6036b68da877b7",
    "size": 21797
   },
   {
@@ -189,7 +189,7 @@
   },
   {
    "path": "build.json",
-   "sha256": "cb61b39365e94072c781e7f8f9eee331e3ab0e220fbd58c899233b3653532388",
+   "sha256": "21ec65a1bde097d612614fb2a1d929354be487b6e9dc2c519f90c44657d3dcdb",
    "size": 27
   },
   {
@@ -229,8 +229,8 @@
   },
   {
    "path": "index.html",
-   "sha256": "8a5f1d83564fe5b093c5e585800345da6014c653210c5370375fa84eac436acf",
-   "size": 1626
+   "sha256": "3aaa8d116eb5d47e132254d8b9801b20fc75f48aea8d372d306bfa927a927491",
+   "size": 1820
   },
   {
    "path": "manifest.webmanifest",
